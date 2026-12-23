@@ -7,7 +7,7 @@ const SAVE = {
   KEY: 'rzhav_save_v1', BAK: 'rzhav_save_v1_bak',
   data: null, db: null, ref: null, cloudReady: false, cloudState: 'local', timer: 0, onChange: null,
 
-  blank() { return { v: 1, nuts: 0, spent: 0, earned: 0, meta: {}, unlock: { suburb: true }, best: 0, hero: 'bulldozer', map: 'suburb', gfx: 1, snd: 1, mus: 1, daily: null, nick: '', pid: '', tut: 0, stats: {}, contracts: null, wunl: {}, updated: 0 }; },
+  blank() { return { v: 1, nuts: 0, spent: 0, earned: 0, meta: {}, unlock: { suburb: true }, best: 0, hero: 'bulldozer', map: 'suburb', gfx: 1, snd: 1, mus: 1, daily: null, nick: '', pid: '', tut: 0, maps: {}, stats: {}, contracts: null, wunl: {}, updated: 0 }; },
 
   valid(d) { return d && typeof d === 'object' && d.v === 1 && Number.isFinite(d.nuts) && d.meta && typeof d.meta === 'object'; },
 
@@ -42,6 +42,8 @@ const SAVE = {
     m.wunl = { ...(ol.wunl || {}), ...(nw.wunl || {}) };
     m.unlock = { ...ol.unlock, ...nw.unlock }; for (const k in ol.unlock) if (ol.unlock[k]) m.unlock[k] = true;
     m.best = Math.max(nw.best || 0, ol.best || 0);
+    // зачёт по картам: по каждой берём лучшее
+    m.maps = { ...(ol.maps || {}) }; for (const k in nw.maps) if (!m.maps[k] || nw.maps[k].kills >= m.maps[k].kills) m.maps[k] = nw.maps[k];
     m.stats = this.maxMerge(ol.stats || {}, nw.stats || {});
     m.contracts = ((ol.contracts || {}).seq || 0) > ((nw.contracts || {}).seq || 0) ? ol.contracts : nw.contracts || ol.contracts || null;
     // забег дня: свежая дата; в один день — лучший результат

@@ -16,6 +16,22 @@ const dayOk = (d, from = -1) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.tes
   [-2, -1, 0, 1].filter(k => k >= from).some(k => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10) === d);
 const idOk = p => typeof p === 'string' && /^[0-9a-f]{32}$/.test(p);
 
+const MAPS = ['suburb', 'swamp', 'factory', 'metro'], HEROES = ['bulldozer', 'acid', 'soyka', 'tesla', 'baryga'];
+const nickOk = n => /^[\p{L}\p{N} _.-]{2,16}$/u.test(n) && !BAD.test(n);
+// отсев явной чуши: столько мутантов за это время не положить
+const scoreOk = (kills, time) => Number.isInteger(kills) && Number.isInteger(time) && kills >= 0 && time >= 0 && time <= 7200 && kills <= 60 + time * 20;
+
+async function mapTop(db, map, player) {
+  const { results } = await db.prepare('SELECT player, nick, hero, kills, time FROM map_scores WHERE map = ? ORDER BY kills DESC, at LIMIT 20').bind(map).all();
+  const total = (await db.prepare('SELECT COUNT(*) AS n FROM map_scores WHERE map = ?').bind(map).first()).n;
+  let rank = 0;
+  if (idOk(player)) {
+    const me = await db.prepare('SELECT kills, at FROM map_scores WHERE map = ? AND player = ?').bind(map, player).first();
+    if (me) rank = 1 + (await db.prepare('SELECT COUNT(*) AS n FROM map_scores WHERE map = ? AND (kills > ? OR (kills = ? AND at < ?))').bind(map, me.kills, me.kills, me.at).first()).n;
+  }
+  return { top: results.map(r => ({ nick: r.nick, hero: r.hero, kills: r.kills, time: r.time, me: r.player === player })), rank, total };
+}
+
 async function top(db, date, player) {
   const { results } = await db.prepare('SELECT player, nick, kills, time FROM scores WHERE date = ? ORDER BY kills DESC, at LIMIT 20').bind(date).all();
   const total = (await db.prepare('SELECT COUNT(*) AS n FROM scores WHERE date = ?').bind(date).first()).n;
@@ -39,6 +55,30 @@ export default {
       const date = url.searchParams.get('date');
       if (!dayOk(date, -2)) return reply({ error: 'date' }, 400, origin);
       return reply(await top(env.DB, date, url.searchParams.get('player')), 200, origin);
+    }
+
+    if (request.method === 'GET' && url.pathname === '/map') {
+      const map = url.searchParams.get('map');
+      if (!MAPS.includes(map)) return reply({ error: 'map' }, 400, origin);
+      return reply(await mapTop(env.DB, map, url.searchParams.get('player')), 200, origin);
+    }
+
+    if (request.method === 'POST' && url.pathname === '/map') {
+      const text = await request.text();
+      if (text.length > 500) return reply({ error: 'size' }, 413, origin);
+      let b; try { b = JSON.parse(text); } catch (e) { return reply({ error: 'json' }, 400, origin); }
+      const nick = String(b?.nick ?? '').trim().replace(/\s+/g, ' ');
+      if (!MAPS.includes(b?.map) || !HEROES.includes(b.hero)) return reply({ error: 'map' }, 400, origin);
+      if (!idOk(b.player)) return reply({ error: 'player' }, 400, origin);
+      if (!nickOk(nick)) return reply({ error: 'nick' }, 400, origin);
+      if (!scoreOk(b.kills, b.time)) return reply({ error: 'score' }, 400, origin);
+      await env.DB.prepare(`INSERT INTO map_scores (map, player, nick, hero, kills, time, at) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (map, player) DO UPDATE SET nick = excluded.nick,
+          hero = CASE WHEN excluded.kills > map_scores.kills THEN excluded.hero ELSE map_scores.hero END,
+          time = CASE WHEN excluded.kills > map_scores.kills THEN excluded.time ELSE map_scores.time END,
+          at = CASE WHEN excluded.kills > map_scores.kills THEN excluded.at ELSE map_scores.at END,
+          kills = MAX(map_scores.kills, excluded.kills)`).bind(b.map, b.player, nick, b.hero, b.kills, b.time, Date.now()).run();
+      return reply(await mapTop(env.DB, b.map, b.player), 200, origin);
     }
 
     if (request.method === 'POST' && url.pathname === '/score') {

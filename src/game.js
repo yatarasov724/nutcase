@@ -1271,7 +1271,8 @@ function gameOver() {
   const hd = DATA.heroes[sel], fem = hd.fem;
   $('overT').textContent = nb ? 'Новый рекорд' : (fem ? 'Её дожали' : 'Его дожали');
   $('overStats').innerHTML = stats();
-  $('overBoard').style.display = DAILY && BOARD.url ? '' : 'none';
+  $('overBoard').style.display = BOARD.url ? '' : 'none';
+  $('overBoard').textContent = DAILY ? 'Таблица дня' : 'Таблица карты';
   $('overCt').innerHTML = ctMsgs.map(m => `<div>${m}</div>`).join(''); $('overCt').style.display = ctMsgs.length ? '' : 'none';
   show('over');
 }
@@ -1417,27 +1418,39 @@ for (const b of document.querySelectorAll('.share')) b.onclick = async () => {
 };
 
 // таблица дня
-let boardFrom = 'menu';
-function fillBoard(r) {
+let boardFrom = 'menu', boardTab = 'day', boardMapId = 'suburb', boardReq = 0;
+function fillRows(r) {
   const list = $('boardList'); list.textContent = '';
   r.top.forEach((row, i) => {
     const li = document.createElement('li'); if (row.me) li.className = 'me';
     for (const [tag, text] of [['span', i + 1], ['span', row.nick], ['em', U.fmt(row.time)], ['b', row.kills]]) { const el = document.createElement(tag); el.textContent = text; li.appendChild(el); }
+    if (row.hero && DATA.heroes[row.hero]) { const h = document.createElement('small'); h.textContent = DATA.heroes[row.hero].name; li.children[1].appendChild(h); }
     list.appendChild(li);
   });
+}
+function fillBoard(r) {
+  fillRows(r);
   // без результата ник один в таблицу не попадает — говорим, что сделать
-  $('boardMsg').textContent = !dailyBest(dailyPlan().date) ? (SAVE.data.nick ? 'Ник сохранён. Сыграй забег дня, и твой результат появится здесь' : 'Впиши ник и сыграй забег дня, чтобы попасть в таблицу')
+  const day = boardTab === 'day', mine = day ? dailyBest(dailyPlan().date) : BOARD.mine(boardMapId);
+  $('boardMsg').textContent = !mine ? (day ? (SAVE.data.nick ? 'Ник сохранён. Сыграй забег дня, и твой результат появится здесь' : 'Впиши ник и сыграй забег дня, чтобы попасть в таблицу')
+      : (SAVE.data.nick ? 'Сыграй на этой карте, и твой результат появится здесь' : 'Впиши ник и сыграй на этой карте, чтобы попасть в таблицу'))
     : !SAVE.data.nick ? 'Впиши ник, и твой результат появится в таблице' : r.rank > 20 ? `Твоё место: ${r.rank} из ${r.total}` : '';
 }
 async function showBoard() {
-  const p = dailyPlan();
-  $('boardRule').textContent = p.rule.name; $('nick').value = SAVE.data.nick || '';
+  const p = dailyPlan(), day = boardTab === 'day', req = ++boardReq;
+  for (const b of $('boardTabs').children) b.classList.toggle('on', b.dataset.t === boardTab);
+  $('boardMap').style.display = day ? 'none' : ''; $('boardPrev').style.display = day ? '' : 'none';
+  $('boardRule').textContent = day ? p.rule.name : 'Мутанты за один обычный забег, лучший результат за всё время';
+  $('boardMapName').textContent = DATA.maps[boardMapId].name;
+  $('nick').value = SAVE.data.nick || '';
   $('boardList').textContent = ''; $('boardMsg').textContent = 'Загружаю…';
   $('prevTop').textContent = $('prevMe').textContent = '';
-  showYesterday();
-  try { fillBoard(await BOARD.load(p.date)); }
-  catch (e) { $('boardMsg').textContent = e.message === 'nick' ? 'Этот ник не подходит, придумай другой' : 'Таблица не отвечает. Твой рекорд сохранён, отправим позже'; }
+  if (day) showYesterday();
+  try { const r = await (day ? BOARD.load(p.date) : BOARD.map(boardMapId)); if (req === boardReq) fillBoard(r); }
+  catch (e) { if (req === boardReq) $('boardMsg').textContent = e.message === 'nick' ? 'Этот ник не подходит, придумай другой' : 'Таблица не отвечает. Твой рекорд сохранён, отправим позже'; }
 }
+$('boardTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; boardTab = b.dataset.t; SFX.ui(); showBoard(); };
+$('boardMap').onclick = e => { const b = e.target.closest('.marr'); if (!b) return; boardMapId = MAPIDS[(MAPIDS.indexOf(boardMapId) + +b.dataset.d + MAPIDS.length) % MAPIDS.length]; SFX.ui(); showBoard(); };
 async function showYesterday() {
   const d = new Date(); d.setDate(d.getDate() - 1);
   const date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -1447,8 +1460,8 @@ async function showYesterday() {
     if (r.rank) $('prevMe').textContent = `Вчера твоё место: ${r.rank} из ${r.total}`;
   } catch (e) { /* без вчерашнего дня таблица всё равно полезна */ }
 }
-const openBoard = from => { boardFrom = from; hide(from); show('board'); showBoard(); };
-$('boardBtn').onclick = () => openBoard('menu'); $('overBoard').onclick = () => openBoard('over');
+const openBoard = (from, tab) => { boardFrom = from; boardTab = tab; boardMapId = mapSel; hide(from); show('board'); showBoard(); };
+$('boardBtn').onclick = () => openBoard('menu', 'day'); $('overBoard').onclick = () => openBoard('over', DAILY ? 'day' : 'map');
 $('boardBack').onclick = () => { hide('board'); show(boardFrom); };
 $('nickForm').onsubmit = e => {
   e.preventDefault();
@@ -1524,6 +1537,12 @@ function recordRun() {
   st.hero = st.hero || {}; const hs = st.hero[sel] = st.hero[sel] || {}; hs.runs = (hs.runs || 0) + 1; mx(hs, 'best', Math.floor(T)); hs.kills = (hs.kills || 0) + kills;
   st.mapBest = st.mapBest || {}; mx(st.mapBest, mapSel, Math.floor(T));
   SAVE.commit({ stats: st });
+  if (!DAILY && kills > 0 && kills > (BOARD.mine(mapSel)?.kills || 0)) {
+    const maps = { ...(SAVE.data.maps || {}) };
+    maps[mapSel] = { kills, time: Math.floor(T), hero: sel };
+    SAVE.commit({ maps });
+    if (BOARD.url && SAVE.data.nick) BOARD.map(mapSel).catch(() => {});
+  }
   if (DAILY && kills >= dailyBest(DAILY.date)) {
     SAVE.commit({ daily: { date: DAILY.date, best: kills, time: Math.floor(T) } });
     if (BOARD.url && SAVE.data.nick) BOARD.load(DAILY.date).catch(() => {});

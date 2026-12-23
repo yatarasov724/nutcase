@@ -20,6 +20,16 @@ const BOARD = {
     } finally { clearTimeout(to); }
   },
 
+  // лучший результат на карте, сохранённый на устройстве
+  mine(map) { return (SAVE.data.maps || {})[map]; },
+
+  map(map) {
+    const m = this.mine(map);
+    return SAVE.data.nick && m
+      ? this.call('/map', { map, player: this.player(), nick: SAVE.data.nick, hero: m.hero, kills: m.kills, time: m.time })
+      : this.call('/map?map=' + map + '&player=' + this.player());
+  },
+
   // вчерашняя таблица: кто победил и где был сам
   top(date) { return this.call('/top?date=' + date + '&player=' + this.player()); },
 

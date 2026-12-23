@@ -123,6 +123,8 @@ const I18N = (() => {
     'есть': 'got it', 'нет': 'none', 'Пара к твоему!': 'Pairs with yours!', 'Суперорудие: прокачай оружие до 8, возьми его пару и подбери ящик с большого мутанта': 'Super weapon: get a weapon to 8, take its pair, then grab a big mutant’s crate',
     'Бери новое оружие, когда растёт уровень: всего до пяти': 'Take new weapons when you level up: five at most', 'Прокачай оружие до 8 и возьми его пару из этого списка': 'Get a weapon to 8 and take its pair from this list',
     'Победи большого мутанта и подбери ящик: оружие станет суперорудием': 'Beat a big mutant and grab the crate: the weapon becomes a super weapon', 'Прокачивай оружие и бери его пару: получится суперорудие': 'Upgrade a weapon and take its pair to make a super weapon',
+    'Таблицы': 'Ranks', 'По картам': 'By map', 'Забег дня': 'Daily run', 'Таблица карты': 'Map ranks', 'Мутанты за один обычный забег, лучший результат за всё время': 'Mutants in one normal run, all-time best',
+    'Сыграй на этой карте, и твой результат появится здесь': 'Play this map and your score will show up here', 'Впиши ник и сыграй на этой карте, чтобы попасть в таблицу': 'Enter a name and play this map to get on the board',
     'Вылазок': 'Runs', 'Боссов повержено': 'Bosses beaten', 'Мутантов': 'Mutants', 'Время в бою': 'Time in battle', 'Лучшее время': 'Best time',
     'Больше всего за вылазку': 'Most kills in a run', 'Лучший уровень': 'Best level', 'Суперорудий собрано': 'Superweapons built', 'Гаек заработано': 'Nuts earned', 'Гаек в копилке': 'Nuts banked',
   };
