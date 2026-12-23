@@ -113,7 +113,7 @@ const R = {
   // ---------- кадр ----------
   draw(G, ox, oy, t, dt) {
     if (!this.world) return;
-    const { hero, E, PR, GEMS, CHESTS, HAZ, TL, FLIES, ALLY, BOLTS, boss, W8, S, W, H } = G;
+    const { SUPPLY, hero, E, PR, GEMS, CHESTS, HAZ, TL, FLIES, ALLY, BOLTS, boss, W8, S, W, H } = G;
     const rx = Math.round(ox), ry = Math.round(oy);
     this.world.position.set(-rx, -ry);
     const vis = (x, y, m) => x > ox - m && x < ox + W + m && y > oy - m && y < oy + H + m;
@@ -202,6 +202,7 @@ const R = {
       s.scale.set(big / 128);
     }
     for (const c of CHESTS) { const s = this.get(pi), pop = Math.min(1, c.t * 4), pul = 1 + Math.sin(c.t * 5) * .06; s.texture = this.T.crate; s.scale.set(64 / 128 * pop * pul * (1 + Math.max(0, .5 - c.t) )); s.position.set(c.x, c.y - 16 - Math.abs(Math.sin(c.t * 3)) * 6); }
+    if (SUPPLY) { const s = this.get(pi), z = Math.max(0, 1 - SUPPLY.t / 1.4) * 320; s.texture = this.T.crate; s.scale.set(58 / 128); s.position.set(SUPPLY.x, SUPPLY.y - 14 - z); }
     this.end(pi);
 
     // сущности по глубине

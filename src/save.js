@@ -7,7 +7,7 @@ const SAVE = {
   KEY: 'rzhav_save_v1', BAK: 'rzhav_save_v1_bak',
   data: null, db: null, ref: null, cloudReady: false, cloudState: 'local', timer: 0, onChange: null,
 
-  blank() { return { v: 1, nuts: 0, spent: 0, earned: 0, meta: {}, unlock: { suburb: true }, best: 0, hero: 'bulldozer', map: 'suburb', gfx: 1, snd: 1, stats: {}, contracts: null, wunl: {}, updated: 0 }; },
+  blank() { return { v: 1, nuts: 0, spent: 0, earned: 0, meta: {}, unlock: { suburb: true }, best: 0, hero: 'bulldozer', map: 'suburb', gfx: 1, snd: 1, mus: 1, daily: null, nick: '', pid: '', stats: {}, contracts: null, wunl: {}, updated: 0 }; },
 
   valid(d) { return d && typeof d === 'object' && d.v === 1 && Number.isFinite(d.nuts) && d.meta && typeof d.meta === 'object'; },
 
@@ -44,6 +44,10 @@ const SAVE = {
     m.best = Math.max(nw.best || 0, ol.best || 0);
     m.stats = this.maxMerge(ol.stats || {}, nw.stats || {});
     m.contracts = ((ol.contracts || {}).seq || 0) > ((nw.contracts || {}).seq || 0) ? ol.contracts : nw.contracts || ol.contracts || null;
+    // забег дня: свежая дата; в один день — лучший результат
+    const da = ol.daily, db_ = nw.daily;
+    m.daily = !da ? db_ || null : !db_ ? da : da.date === db_.date ? { date: da.date, best: Math.max(da.best || 0, db_.best || 0), time: (db_.best || 0) >= (da.best || 0) ? db_.time : da.time } : da.date > db_.date ? da : db_;
+    m.nick = nw.nick || ol.nick || ''; m.pid = nw.pid || ol.pid || '';
     m.earned = Math.max(nw.earned || 0, ol.earned || 0);
     m.spent = Math.max(nw.spent || 0, ol.spent || 0);
     // гайки: свежая копия, но не меньше, чем «заработано минус потрачено» по максимумам

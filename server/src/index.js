@@ -1,0 +1,64 @@
+// Таблица забега дня. Храним только ник, случайный номер игрока и результат.
+const ORIGINS = [/^https:\/\/yatarasov724\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+const BAD = /(ху[йяеё]|пизд|бля|заеб|уеб|(^|\s)[её]б|мудак|пид[оа]р|fuck|shit|nigg|cunt|fag)/i;
+
+const reply = (body, status, origin) => new Response(JSON.stringify(body), {
+  status,
+  headers: {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    ...(origin ? { 'access-control-allow-origin': origin, vary: 'origin' } : {}),
+  },
+});
+
+// даты с клиента местные, поэтому пускаем вчера, сегодня и завтра по UTC
+const dayOk = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
+  [-1, 0, 1].some(k => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10) === d);
+const idOk = p => typeof p === 'string' && /^[0-9a-f]{32}$/.test(p);
+
+async function top(db, date, player) {
+  const { results } = await db.prepare('SELECT player, nick, kills, time FROM scores WHERE date = ? ORDER BY kills DESC, at LIMIT 20').bind(date).all();
+  const total = (await db.prepare('SELECT COUNT(*) AS n FROM scores WHERE date = ?').bind(date).first()).n;
+  let rank = 0;
+  if (idOk(player)) {
+    const me = await db.prepare('SELECT kills, at FROM scores WHERE date = ? AND player = ?').bind(date, player).first();
+    if (me) rank = 1 + (await db.prepare('SELECT COUNT(*) AS n FROM scores WHERE date = ? AND (kills > ? OR (kills = ? AND at < ?))').bind(date, me.kills, me.kills, me.at).first()).n;
+  }
+  // номера игроков наружу не отдаём: по ним можно было бы переписать чужой результат
+  return { top: results.map(r => ({ nick: r.nick, kills: r.kills, time: r.time, me: r.player === player })), rank, total };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url), from = request.headers.get('origin');
+    const origin = from && ORIGINS.some(r => r.test(from)) ? from : null;
+    if (from && !origin) return reply({ error: 'origin' }, 403);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': origin || '', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' } });
+
+    if (request.method === 'GET' && url.pathname === '/top') {
+      const date = url.searchParams.get('date');
+      if (!dayOk(date)) return reply({ error: 'date' }, 400, origin);
+      return reply(await top(env.DB, date, url.searchParams.get('player')), 200, origin);
+    }
+
+    if (request.method === 'POST' && url.pathname === '/score') {
+      const text = await request.text();
+      if (text.length > 500) return reply({ error: 'size' }, 413, origin);
+      let b; try { b = JSON.parse(text); } catch (e) { return reply({ error: 'json' }, 400, origin); }
+      const nick = String(b?.nick ?? '').trim().replace(/\s+/g, ' ');
+      if (!dayOk(b?.date)) return reply({ error: 'date' }, 400, origin);
+      if (!idOk(b.player)) return reply({ error: 'player' }, 400, origin);
+      if (!/^[\p{L}\p{N} _.-]{2,16}$/u.test(nick) || BAD.test(nick)) return reply({ error: 'nick' }, 400, origin);
+      // отсев явной чуши: столько мутантов за это время не положить
+      const { kills, time } = b;
+      if (!Number.isInteger(kills) || !Number.isInteger(time) || kills < 0 || time < 0 || time > 7200 || kills > 60 + time * 20) return reply({ error: 'score' }, 400, origin);
+      await env.DB.prepare(`INSERT INTO scores (date, player, nick, kills, time, at) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (date, player) DO UPDATE SET nick = excluded.nick,
+          time = CASE WHEN excluded.kills > scores.kills THEN excluded.time ELSE scores.time END,
+          at = CASE WHEN excluded.kills > scores.kills THEN excluded.at ELSE scores.at END,
+          kills = MAX(scores.kills, excluded.kills)`).bind(b.date, b.player, nick, kills, time, Date.now()).run();
+      return reply(await top(env.DB, b.date, b.player), 200, origin);
+    }
+    return reply({ error: 'not found' }, 404, origin);
+  },
+};

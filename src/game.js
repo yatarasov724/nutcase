@@ -26,6 +26,7 @@ const jEnd = e => { if (e.pointerId === joy.id) joy.on = false; };
 addEventListener('pointerup', jEnd); addEventListener('pointercancel', jEnd);
 
 // ---------- состояние ----------
+let DAILY = null, keep = null;   // забег дня и выбор игрока, который он временно подменяет
 let S = 'menu', EP = [], hero, E, PR, GEMS, CHESTS, HAZ, TL, FLIES, W8, PS, boss, cam, ALLY, BOLTS, STRIKES, HAM = [];
 const SD = SAVE.load();
 I18N.init();
@@ -76,9 +77,17 @@ function reset() {
   W8 = { [w0]: { lvl: 1, t: .4, sw: 0, evo: false } };
   if (sel === 'baryga') W8[U.pick(['mace', 'potion', 'bow', 'staff', 'sickle', 'runes', 'bell', 'flamer', 'mines'].filter(WOPEN))] = { lvl: 1, t: 1, sw: 0, evo: false }; PS = {}; hero.mainW = w0; hero.atk = 0; hero.dir = 'side';
   boss = null; cam = { x: 0, y: 0 };
-  T = 0; kills = 0; gold = 0; spawnT = 0; packT = 25; eliteT = 75; bossSpawned = false; DROPT = {}; TRAIN = null; trainT = 10; alarm = 0; alarmT = 60; pressT = 5; barrelT = 1; threat = 0; bossN = 0; bossNext = 0; combo = 0; comboT = 0; pendingLv = 0;
+  SUPPLY = null; supplyT = 40; T = 0; kills = 0; gold = 0; spawnT = 0; packT = 25; eliteT = 75; bossSpawned = false; DROPT = {}; TRAIN = null; trainT = 10; alarm = 0; alarmT = 60; pressT = 5; barrelT = 1; threat = 0; bossN = 0; bossNext = 0; combo = 0; comboT = 0; pendingLv = 0;
+  if (DAILY) {
+    const r = DAILY.rule.id;
+    if (r === 'glass') { hero.dmg += .6; hero.max = hero.hp = Math.round(hero.max / 2); }
+    if (r === 'frenzy') hero.xpm *= 1.5;
+    if (r === 'elite') eliteT = 20;
+    if (r === 'noheal') hero.cd *= .8;
+  }
   FX.reset();
 }
+const rule = id => DAILY && DAILY.rule.id === id;
 
 // ---------- сетка для быстрых запросов ----------
 const CELL = 64, grid = new Map();
@@ -106,7 +115,7 @@ function spawnEnemy(type, opt = {}) {
   let rise = 0;
   if (x === undefined && d.emerge && !opt.elite && Math.random() < .5) { const a = Math.random() * 6.283, R0 = U.rand(150, 260); x = hero.x + Math.cos(a) * R0; y = hero.y + Math.sin(a) * R0; rise = .9; FX.burst(x, y, 12, { c: ['#5a7a3a', '#9dff4a', '#3a4a2a'], max: 140, up: 160, s: 3, life: .6 }); }
   if (x === undefined) { const a = opt.a ?? Math.random() * 6.283, R = Math.hypot(W, H) / 2 + 60 + Math.random() * 60; x = hero.x + Math.cos(a) * R; y = hero.y + Math.sin(a) * R; }
-  const e = { type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: d.r, hp: d.hp * s, mh: d.hp * s, spd: d.spd * (1 + T / 900) * U.rand(.92, 1.08), dmg: d.dmg,
+  const e = { type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: d.r, hp: d.hp * s, mh: d.hp * s, spd: d.spd * (1 + T / 900) * U.rand(.92, 1.08) * (rule('frenzy') ? 1.25 : 1), dmg: d.dmg,
     xp: d.xp * (1 + th * .1), col: d.col, ph: Math.random() * 4, fl: 0, sq: 1, scale: 1, stun: 0, rc: 0, sc: 0, bc: 0, dead: false };
   e.dmg *= 1 + th * DATA.threatDmg;
   if (d.boss) Object.assign(e, { hp: d.hp * (1 + bossN * .8), mh: d.hp * (1 + bossN * .8), dmg: e.dmg, boss: true, beamT: 3, phase: 1, summonT: 6, beam: null });
@@ -151,11 +160,11 @@ function kill(e) {
   if (DATA.enemies[e.type].mud) { HAZ.push({ x: e.x, y: e.y, r: 46, t: 7, mud: true }); FX.decal(e.x, e.y, 'mud', 46, 7); }
   dropGem(e.x, e.y, e.xp);
   if (Math.random() < .03) dropItem(e.x, e.y, 'gold');
-  for (const k in DATA.pickups) if (T >= (DROPT[k] || 0) && Math.random() < DATA.pickups[k].chance * hero.luck) { DROPT[k] = T + DATA.pickups[k].cd; dropItem(e.x, e.y, k); break; }
+  for (const k in DATA.pickups) if (!(k === 'heal' && rule('noheal')) && T >= (DROPT[k] || 0) && Math.random() < DATA.pickups[k].chance * hero.luck) { DROPT[k] = T + DATA.pickups[k].cd; dropItem(e.x, e.y, k); break; }
   if (e.elite) {
     FX.hitstop(90); FX.shake(.4); CHESTS.push({ x: e.x, y: e.y, t: 0 }); RND.shock(...scr(e.x, e.y), 14);
     for (let i = 0; i < 5; i++) dropItem(e.x + U.rand(-20, 20), e.y + U.rand(-20, 20), 'gold');
-    dropItem(e.x, e.y, U.pick(Object.keys(DATA.pickups)));
+    dropItem(e.x, e.y, U.pick(Object.keys(DATA.pickups).filter(k => !(k === 'heal' && rule('noheal')))));
   }
   if (e.boss) {
     boss = null; FX.hitstop(260); FX.shake(1); FX.flash('#fff4c4', .4); SFX.slam(); RND.shock(...scr(e.x, e.y), 34);
@@ -561,6 +570,37 @@ function hurtHero(d) {
 
 // ---------- спавн ----------
 let alarm = 0, alarmT = 60, pressT = 5, barrelT = 1;
+// пригород: раз в минуту-полторы с неба падает ящик снабжения, за ним надо успеть
+let SUPPLY = null, supplyT = 40;
+const SUPPLY_LIFE = 22, SUPPLY_FALL = 1.4;
+function supplyUpdate(dt) {
+  if (mapSel !== 'suburb') return;
+  if (!SUPPLY) {
+    supplyT -= dt;
+    if (supplyT > 0 || boss) return;
+    const a = Math.random() * 6.283, r0 = U.rand(420, 560);
+    SUPPLY = { x: hero.x + Math.cos(a) * r0, y: hero.y + Math.sin(a) * r0, t: 0, got: 0 };
+    banner('Ящик снабжения! Успей забрать'); SFX.tone(520, .5, 'triangle', .14, .6);
+    return;
+  }
+  const c = SUPPLY; c.t += dt;
+  if (c.t < SUPPLY_FALL) return;
+  if (!c.landed) { c.landed = true; FX.shake(.2); SFX.burst(.25, .3, 220, .7); FX.burst(c.x, c.y, 18, { c: ['#8a8070', '#c8c0b0'], max: 200, up: 90, s: 4 }); }
+  // забрать: постоять рядом полсекунды
+  const near = (c.x - hero.x) ** 2 + (c.y - hero.y) ** 2 < 46 * 46;
+  c.got = near ? c.got + dt : Math.max(0, c.got - dt);
+  if (c.got >= .5) {
+    for (let i = 0; i < 20; i++) dropItem(c.x + U.rand(-30, 30), c.y + U.rand(-30, 30), 'gold');
+    if (!rule('noheal')) dropItem(c.x - 24, c.y, 'heal'); dropItem(c.x + 24, c.y, U.pick(['speed', 'rage', 'magnet', 'bomb']));
+    for (let i = 0; i < 12; i++) dropGem(c.x + U.rand(-30, 30), c.y + U.rand(-20, 20), 5);
+    FX.ring(c.x, c.y, 10, 130, '#ffd23a', .5, 8); SFX.chest(); banner('Припасы твои');
+    SUPPLY = null; supplyT = U.rand(55, 80);
+  } else if (c.t > SUPPLY_LIFE) {
+    for (let i = 0; i < 6; i++) spawnEnemy('marauder', { x: c.x + U.rand(-50, 50), y: c.y + U.rand(-40, 40) });
+    banner('Припасы растащили мародёры');
+    SUPPLY = null; supplyT = U.rand(55, 80);
+  }
+}
 // подземка: поезд-призрак по ближайшим рельсам
 let trainT = 12, TRAIN = null;
 function metroUpdate(dt) {
@@ -591,6 +631,7 @@ function metroUpdate(dt) {
 }
 function factoryUpdate(dt) {
   metroUpdate(dt);
+  supplyUpdate(dt);
   if (!MAP().factory) return;
   // тревога: раз в минуту, 12 секунд враги быстрее
   alarmT -= dt; if (alarm > 0) alarm -= dt;
@@ -626,9 +667,9 @@ function spawnUpdate(dt) {
   packT -= dt;
   const thN = Math.floor(THR());
   if (thN > threat) { threat = thN; banner('Угроза ' + threat + '. Мутанты звереют'); FX.flash('rgba(255,60,40,.18)', .2); SFX.tone(90, .5, 'sawtooth', .1, .6); }
-  if (packT <= 0) { packT = Math.max(threat ? 6 : 9, 20 - T / 30); const a = Math.random() * 6.283, n = Math.round((8 + Math.floor(T / 25)) * (MAP().packMul || 1)); for (let i = 0; i < n; i++) spawnEnemy(MAP().pack, { a: a + U.rand(-.22, .22) }); }
+  if (packT <= 0) { packT = Math.max(threat ? 6 : 9, 20 - T / 30); const a = Math.random() * 6.283, n = Math.round((8 + Math.floor(T / 25)) * (MAP().packMul || 1) * (rule('horde') ? 2 : 1)); for (let i = 0; i < n; i++) spawnEnemy(MAP().pack, { a: a + U.rand(-.22, .22) }); }
   eliteT -= dt;
-  if (eliteT <= 0) { eliteT = Math.max(35, DATA.eliteEvery - threat * 10); const types = T > 120 ? MAP().elites : MAP().elites.slice(0, 2); const e = spawnEnemy(U.pick(types), { elite: true }); banner(e.elite.name[0].toUpperCase() + e.elite.name.slice(1) + ' мутант'); }
+  if (eliteT <= 0) { eliteT = Math.max(35, DATA.eliteEvery - threat * 10) / (rule('elite') ? 3 : 1); const types = T > 120 ? MAP().elites : MAP().elites.slice(0, 2); const e = spawnEnemy(U.pick(types), { elite: true }); banner(e.elite.name[0].toUpperCase() + e.elite.name.slice(1) + ' мутант'); }
   if (bossSpawned && !boss && bossNext && T >= bossNext) { bossNext = 0; bossN++; boss = spawnEnemy(MAP().boss); SFX.boss(); FX.shake(.5); $('bossbar').classList.add('on'); banner(MAP().bossName + ' вернулся — сильнее'); }
   if (!bossSpawned && T >= DATA.bossAt) {
     bossSpawned = true; boss = spawnEnemy(MAP().boss); SFX.boss(); FX.shake(.5);
@@ -959,7 +1000,7 @@ function update(dt) {
     if (d < h.r + 8) {
       g.got = true;
       if (g.kind === 'xp') { gainXp(g.v); combo++; comboT = .6; SFX.gem(combo); }
-      else if (g.kind === 'gold') { gold++; SFX.gem(combo + 6); }
+      else if (g.kind === 'gold') { gold += rule('horde') ? 2 : 1; SFX.gem(combo + 6); }
       else pickup(g.kind);
     }
   }
@@ -1006,7 +1047,7 @@ function drawDark(ox, oy, t) {
 function draw(t, dt) {
   const [sx, sy] = FX.offset();
   const ox = cam.x - W / 2 + sx, oy = cam.y - H / 2 + sy;
-  R.draw({ EP, hero, E, PR, GEMS, CHESTS, HAZ, TL, FLIES, ALLY, BOLTS, HAM, boss, W8, S, W, H }, ox, oy, t, dt);
+  R.draw({ SUPPLY, EP, hero, E, PR, GEMS, CHESTS, HAZ, TL, FLIES, ALLY, BOLTS, HAM, boss, W8, S, W, H }, ox, oy, t, dt);
 
   cx.clearRect(0, 0, W, H);
   if (MAP().dark && S !== 'menu') drawDark(ox, oy, t);
@@ -1034,8 +1075,50 @@ function draw(t, dt) {
 
 // ---------- сундуки: столб света, стрелки к тем, что за экраном, и мини-карта ----------
 const chestIco = new Image(); chestIco.src = 'assets/icons/chest.png';
+// ящик снабжения: парашют, пока падает, круг подбора и таймер на земле, стрелка из-за края
+function drawSupply(ox, oy, t) {
+  const c = SUPPLY; if (!c) return;
+  const x = c.x - ox, y = c.y - oy, z = Math.max(0, 1 - c.t / SUPPLY_FALL) * 320, left = Math.max(0, Math.ceil(SUPPLY_LIFE - c.t));
+  cx.save(); cx.textAlign = 'center'; cx.font = "700 13px 'PT Sans',sans-serif";
+  if (x > -40 && y > -40 && x < W + 40 && y < H + 40) {
+    if (z > 0) {
+      const py = y - z - 62;
+      cx.strokeStyle = 'rgba(236,231,218,.8)'; cx.lineWidth = 1.5;
+      for (const dx of [-30, -10, 10, 30]) { cx.beginPath(); cx.moveTo(x + dx, py); cx.lineTo(x + dx * .4, y - z - 26); cx.stroke(); }
+      cx.fillStyle = '#c4581d'; cx.beginPath(); cx.arc(x, py, 32, Math.PI, 0); cx.fill();
+      cx.fillStyle = '#ece7da'; cx.beginPath(); cx.arc(x, py, 32, Math.PI * 1.33, Math.PI * 1.66); cx.lineTo(x, py); cx.fill();
+    } else {
+      cx.strokeStyle = 'rgba(95,184,255,.9)'; cx.lineWidth = 3;
+      cx.beginPath(); cx.ellipse(x, y, 46, 22, 0, 0, 7); cx.stroke();
+      cx.lineWidth = 6; cx.beginPath(); cx.ellipse(x, y, 46, 22, 0, -1.571, -1.571 + Math.min(1, c.got / .5) * 6.283); cx.stroke();
+      cx.fillStyle = left <= 5 ? '#ff6a5a' : '#fff'; cx.fillText(left, x, y - 46);
+    }
+  } else {
+    const Tp = SAT() + 150, cx0 = W / 2, cy0 = (Tp + H - 100) / 2, a = Math.atan2(y - cy0, x - cx0), ca = Math.cos(a), sa = Math.sin(a);
+    const k = Math.min(ca > 0 ? (W - 34 - cx0) / ca : ca < 0 ? (34 - cx0) / ca : 1e9, sa > 0 ? (H - 100 - cy0) / sa : sa < 0 ? (Tp - cy0) / sa : 1e9);
+    cx.translate(cx0 + ca * k, cy0 + sa * k);
+    cx.fillStyle = 'rgba(20,17,14,.85)'; cx.strokeStyle = '#5fb8ff'; cx.lineWidth = 2.5;
+    cx.beginPath(); cx.arc(0, 0, 19, 0, 7); cx.fill(); cx.stroke();
+    cx.save(); cx.rotate(a); cx.fillStyle = '#5fb8ff'; cx.beginPath(); cx.moveTo(29, 0); cx.lineTo(20, -7); cx.lineTo(20, 7); cx.fill(); cx.restore();
+    if (chestIco.complete) cx.drawImage(chestIco, -14, -14, 28, 28);
+    cx.fillStyle = '#5fb8ff'; cx.fillText(left + ' с', 0, 34);
+  }
+  cx.restore();
+}
 function drawMarkers(ox, oy, t) {
   const pad = 34;
+  drawSupply(ox, oy, t);
+  if (DAILY) {  // правило дня всё время перед глазами
+    const r = DAILY.rule, y = SAT() + 72;
+    cx.save(); cx.textAlign = 'center'; cx.lineWidth = 3; cx.strokeStyle = 'rgba(0,0,0,.75)';
+    cx.font = "700 12px 'PT Sans',sans-serif"; cx.fillStyle = '#8fd0ff';
+    const a = I18N.tr(r.name); cx.strokeText(a, W / 2, y); cx.fillText(a, W / 2, y);
+    if (T < 12) {
+      cx.font = "700 11px 'PT Sans',sans-serif"; cx.textAlign = 'left';
+      [['− ' + I18N.tr(r.bad), '#ffb0a0'], ['+ ' + I18N.tr(r.good), '#b8f09a']].forEach(([s, c], i) => { cx.fillStyle = c; cx.strokeText(s, 12, y + 50 + i * 14); cx.fillText(s, 12, y + 50 + i * 14); });
+    }
+    cx.restore();
+  }
   if (alarm > 0) { const a = (.18 + Math.sin(t * 9) * .1) * Math.min(1, alarm); const g = cx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75); g.addColorStop(0, 'rgba(255,30,20,0)'); g.addColorStop(1, `rgba(255,30,20,${a})`); cx.fillStyle = g; cx.fillRect(0, 0, W, H); }
   for (const c of CHESTS) {
     const x = c.x - ox, y = c.y - oy;
@@ -1086,6 +1169,7 @@ function drawMinimap(t) {
   if (boss && !boss.dead) dot(boss.x, boss.y, 9, '#ff3322', true);
   const pul = 6 + Math.sin(t * 6) * 1.5;
   for (const c of CHESTS) dot(c.x, c.y, pul, '#ffd23a', true);
+  if (SUPPLY) dot(SUPPLY.x, SUPPLY.y, pul, '#5fb8ff', true);
   cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(mx, my, 3, 0, 7); cx.fill();
   cx.restore();
 }
@@ -1151,13 +1235,15 @@ function gameOver() {
   const hd = DATA.heroes[sel], fem = hd.fem;
   $('overT').textContent = nb ? 'Новый рекорд' : (fem ? 'Её дожали' : 'Его дожали');
   $('overStats').innerHTML = stats();
+  $('overBoard').style.display = DAILY && BOARD.url ? '' : 'none';
   $('overCt').innerHTML = ctMsgs.map(m => `<div>${m}</div>`).join(''); $('overCt').style.display = ctMsgs.length ? '' : 'none';
   show('over');
 }
 function victory() {
   if (S !== 'play') return; S = 'win'; bank();
   let unl = '';
-  if (mapSel === 'suburb' && !UNLOCK.swamp) { UNLOCK.swamp = true; unl = 'Открыта новая карта: Кислотные топи'; SAVE.commit({ unlock: UNLOCK }); }
+  if (DAILY) { /* карты открывает только обычный забег */ }
+  else if (mapSel === 'suburb' && !UNLOCK.swamp) { UNLOCK.swamp = true; unl = 'Открыта новая карта: Кислотные топи'; SAVE.commit({ unlock: UNLOCK }); }
   if (mapSel === 'factory' && !UNLOCK.metro) { UNLOCK.metro = true; unl = 'Открыта новая карта: Мёртвая подземка'; SAVE.commit({ unlock: UNLOCK }); }
   if (mapSel === 'swamp' && !UNLOCK.factory) { UNLOCK.factory = true; unl = 'Открыта новая карта: Мёртвый завод'; SAVE.commit({ unlock: UNLOCK }); }
   $('winUnlock').textContent = unl; $('winUnlock').style.display = unl ? '' : 'none';
@@ -1184,7 +1270,7 @@ function drawPortraits() {
 function renderMaps() {
   $('maps').innerHTML = Object.keys(DATA.maps).map(id => {
     const m = DATA.maps[id], open = UNLOCK[id];
-    return `<button class="mapc${id === mapSel ? ' on' : ''}${open ? '' : ' locked'}" data-id="${id}">${open ? '' : '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>'}<b>${m.name}</b></button>`;
+    return `<button class="mapc${id === mapSel ? ' on' : ''}${open ? '' : ' locked'}" data-id="${id}"${open ? '' : ` data-tip="${m.unlock}"`}>${open ? '' : '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>'}<b>${m.name}</b></button>`;
   }).join('');
   const st = SAVE.data.stats || {}, mb = (st.mapBest || {})[mapSel] || 0;
   $('goSub').textContent = MAP().name + ' · ' + mapHint(mapSel);
@@ -1193,7 +1279,8 @@ $('maps').addEventListener('click', e => { const b = e.target.closest('.mapc'); 
 function fillInfo(id) {
   const d = DATA.heroes[id], w = DATA.weapons[d.weapon];
   $('hLore').textContent = d.lore;
-  const hr = ((SAVE.data.stats || {}).hero || {})[id]; $('hRec').textContent = hr && hr.runs ? `Рекорд ${U.fmt(hr.best || 0)} · вылазок ${hr.runs}${hr.wins ? ' · побед ' + hr.wins : ''}` : '';
+  const hr = ((SAVE.data.stats || {}).hero || {})[id]; $('hRec').textContent = hr && hr.runs ? `Рекорд ${U.fmt(hr.best || 0)} · вылазок ${hr.runs}${hr.wins ? ' · побед ' + hr.wins : ''}` : '\u00a0';
+  $('hRec').style.visibility = hr && hr.runs ? '' : 'hidden';
   $('hStats').innerHTML = [['Здоровье', d.hp, 150], ['Скорость', d.spd, 190]].map(([n, v, m]) => `<div><span>${n}</span><em>${v}</em><i><b style="width:${v / m * 100}%"></b></i></div>`).join('');
   $('hKit').innerHTML = [
     ['Оружие', w ? w.name : 'Случайное', w ? w.base : 'Каждый забег — новое оружие', w ? d.weapon : 'gold'],
@@ -1214,15 +1301,19 @@ function pickHero(id) {
 // Режим один на всех героев (по самому длинному тексту), чтобы при переключении карточка не дёргалась.
 function fitInfo() {
   const el = document.querySelector('.hinfo'); if (!el || !el.clientHeight) return;
-  const steps = ['t1', 'tc', 't2']; let need = 0;
+  const steps = ['t1', 'tc', 't2']; let need = 0, tall = 0;
+  el.style.minHeight = '';
   for (const id in DATA.heroes) {
     fillInfo(id); el.classList.remove(...steps); steps.slice(0, need).forEach(c => el.classList.add(c));
     while (need < steps.length && el.scrollHeight > el.clientHeight + 1) el.classList.add(steps[need++]);
+    tall = Math.max(tall, el.offsetHeight);
   }
+  // на компьютере меню центрируется по высоте: карточка должна быть одной высоты у всех героев
+  if (matchMedia('(min-width:900px)').matches) el.style.minHeight = tall + 'px';
   fillInfo(sel);
 }
 addEventListener('resize', () => setTimeout(fitInfo, 50)); if (document.fonts) document.fonts.ready.then(fitInfo);
-$('roster').addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) { pickHero(b.dataset.id); SFX.init(); SFX.tone(660, .06, 'triangle', .1); } });
+$('roster').addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) { pickHero(b.dataset.id); SFX.init(); SFX.ui(); } });
 function drawPreview(t) {
   const r = pvC.getBoundingClientRect(); if (!r.width) return;
   const d = Math.min(3, devicePixelRatio || 1);
@@ -1243,10 +1334,60 @@ function start() {
   banner(MAP().name);
   $('ult').querySelector('p').innerHTML = `<img src="${ICON('u_' + DATA.heroes[sel].ult)}" alt="">${DATA.heroes[sel].ultName}`;
 }
+function dailyPlan() {
+  const d = new Date(), date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  let h = 2166136261; for (const ch of date) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const pick = (a, shift) => a[(h >>> shift) % a.length];
+  return { date, hero: pick(Object.keys(DATA.heroes), 3), map: pick(Object.keys(DATA.maps), 11), rule: pick(DATA.daily, 19) };
+}
+const dailyBest = date => SAVE.data.daily && SAVE.data.daily.date === date ? SAVE.data.daily.best : 0;
+function renderDaily() {
+  const p = dailyPlan(), b = dailyBest(p.date);
+  $('dailyName').textContent = 'Забег дня: ' + p.rule.name;
+  $('dailySub').textContent = DATA.heroes[p.hero].name + ' · ' + DATA.maps[p.map].name;
+  $('dailyBad').textContent = '− ' + p.rule.bad;
+  $('dailyGood').textContent = '+ ' + p.rule.good;
+  $('dailyBest').textContent = b ? 'Сегодня: ' + b : '';
+}
+// таблица дня
+let boardFrom = 'menu';
+function fillBoard(r) {
+  const list = $('boardList'); list.textContent = '';
+  r.top.forEach((row, i) => {
+    const li = document.createElement('li'); if (row.me) li.className = 'me';
+    for (const [tag, text] of [['span', i + 1], ['span', row.nick], ['em', U.fmt(row.time)], ['b', row.kills]]) { const el = document.createElement(tag); el.textContent = text; li.appendChild(el); }
+    list.appendChild(li);
+  });
+  $('boardMsg').textContent = !r.total ? 'Сегодня ещё никто не играл. Будь первым' : r.rank > 20 ? `Твоё место: ${r.rank} из ${r.total}` : '';
+}
+async function showBoard() {
+  const p = dailyPlan();
+  $('boardRule').textContent = p.rule.name; $('nick').value = SAVE.data.nick || '';
+  $('boardList').textContent = ''; $('boardMsg').textContent = 'Загружаю…';
+  try { fillBoard(await BOARD.load(p.date)); }
+  catch (e) { $('boardMsg').textContent = e.message === 'nick' ? 'Этот ник не подходит, придумай другой' : 'Таблица не отвечает. Твой рекорд сохранён, отправим позже'; }
+}
+const openBoard = from => { boardFrom = from; hide(from); show('board'); showBoard(); };
+$('boardBtn').onclick = () => openBoard('menu'); $('overBoard').onclick = () => openBoard('over');
+$('boardBack').onclick = () => { hide('board'); show(boardFrom); };
+$('nickForm').onsubmit = e => {
+  e.preventDefault();
+  const n = $('nick').value.trim().replace(/\s+/g, ' ');
+  if (!/^[\p{L}\p{N} _.-]{2,16}$/u.test(n)) { $('boardMsg').textContent = 'Ник: от 2 до 16 букв и цифр'; return; }
+  SAVE.commit({ nick: n }); $('nick').blur(); showBoard();
+};
+if (!BOARD.url) { $('boardBtn').style.display = 'none'; }
+function startDaily() {
+  if (!keep) keep = { sel, mapSel };
+  DAILY = dailyPlan(); sel = DAILY.hero; mapSel = DAILY.map; start();
+  banner('Забег дня: ' + DAILY.rule.name);
+}
+function endDaily() { if (keep) { sel = keep.sel; mapSel = keep.mapSel; keep = null; } DAILY = null; }
 function togglePause() { if (S === 'play') { S = 'pause'; show('pause'); } else if (S === 'pause') { S = 'play'; hide('pause'); } }
 
-$('go').onclick = start;
-const toMenu = () => { const fresh = !runRec; recordRun(); if (fresh && ctMsgs.length) setTimeout(() => toast(ctMsgs.join(' · ')), 300); ['over', 'win', 'pause'].forEach(hide); S = 'menu'; $('bossbar').classList.remove('on'); show('menu'); updNuts(); renderMaps(); pickHero(sel); };
+$('go').onclick = () => { endDaily(); start(); };
+$('dailyBtn').onclick = startDaily;
+const toMenu = () => { const fresh = !runRec; recordRun(); if (fresh && ctMsgs.length) setTimeout(() => toast(ctMsgs.join(' · ')), 300); ['over', 'win', 'pause', 'board'].forEach(hide); S = 'menu'; endDaily(); $('bossbar').classList.remove('on'); show('menu'); updNuts(); renderMaps(); pickHero(sel); renderDaily(); };
 const COST = (m, l) => Math.round(m.base * Math.pow(m.k, l) / 10) * 10;
 function updNuts() {
   $('nutsMenu').textContent = NUTS; $('nutsShop').textContent = NUTS;
@@ -1303,6 +1444,10 @@ function recordRun() {
   st.hero = st.hero || {}; const hs = st.hero[sel] = st.hero[sel] || {}; hs.runs = (hs.runs || 0) + 1; mx(hs, 'best', Math.floor(T)); hs.kills = (hs.kills || 0) + kills;
   st.mapBest = st.mapBest || {}; mx(st.mapBest, mapSel, Math.floor(T));
   SAVE.commit({ stats: st });
+  if (DAILY && kills >= dailyBest(DAILY.date)) {
+    SAVE.commit({ daily: { date: DAILY.date, best: kills, time: Math.floor(T) } });
+    if (BOARD.url && SAVE.data.nick) BOARD.load(DAILY.date).catch(() => {});
+  }
 }
 function recordBoss() {
   runBoss++;
@@ -1336,7 +1481,7 @@ $('shopList').addEventListener('click', e => {
   const m = DATA.meta.find(x => x.id === b.dataset.id), l = ML(m.id), c = COST(m, l);
   if (l >= m.max) return;
   if (NUTS < c) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
-  NUTS -= c; META[m.id] = l + 1; SAVE.commit({ nuts: NUTS, meta: META, spent: (SAVE.data.spent || 0) + c }); SFX.init(); SFX.level(); renderShop();
+  NUTS -= c; META[m.id] = l + 1; SAVE.commit({ nuts: NUTS, meta: META, spent: (SAVE.data.spent || 0) + c }); SFX.init(); SFX.ui(); renderShop();
 });
 $('shopBtn').onclick = () => { hide('menu'); renderShop(); show('shop'); };
 $('shopBack').onclick = () => { hide('shop'); show('menu'); updNuts(); };
@@ -1357,10 +1502,13 @@ $('recBack').onclick = () => { hide('recipes'); show(recFrom); };
 function syncSet() {
   $('langM').querySelector('em').textContent = I18N.lang === 'en' ? 'English' : 'Русский';
   $('gfx').textContent = RND.hq ? 'Графика: высокая' : 'Графика: экономная'; $('snd').textContent = SFX.on ? 'Звук: вкл' : 'Звук: выкл';
+  $('mus').textContent = MUSIC.on ? 'Музыка: вкл' : 'Музыка: выкл'; $('musM').querySelector('em').textContent = MUSIC.on ? 'вкл' : 'выкл';
   $('gfxM').querySelector('em').textContent = RND.hq ? 'высокая' : 'экономная'; $('sndM').querySelector('em').textContent = SFX.on ? 'вкл' : 'выкл';
 }
 const tGfx = () => { RND.setQuality(!RND.hq); SAVE.commit({ gfx: RND.hq ? 1 : 0 }); syncSet(); };
 const tSnd = () => { SFX.on = !SFX.on; SAVE.commit({ snd: SFX.on ? 1 : 0 }); syncSet(); if (SFX.on) { SFX.init(); SFX.tone(660, .06, 'triangle', .1); } };
+const tMus = () => { MUSIC.on = !MUSIC.on; SAVE.commit({ mus: MUSIC.on ? 1 : 0 }); syncSet(); };
+$('mus').onclick = tMus; $('musM').onclick = tMus;
 $('gfx').onclick = tGfx; $('gfxM').onclick = tGfx; $('snd').onclick = tSnd; $('sndM').onclick = tSnd;
 $('ctBtn').onclick = () => { renderContracts(); hide('menu'); show('ctr'); }; $('ctBack').onclick = () => { hide('ctr'); show('menu'); };
 $('langM').onclick = () => I18N.set(I18N.lang === 'en' ? 'ru' : 'en');
@@ -1376,7 +1524,8 @@ $('bkLoad').onclick = () => { const ok = SAVE.importCode($('bkCode').value); $('
 if (SD.gfx === 0) { RND.setQuality(false); $('gfx').textContent = 'Графика: экономная'; }
 updNuts();
 SAVE.setState(SAVE.cloudState);
-if (SD.snd === 0) SFX.on = false; syncSet();
+if (SD.snd === 0) SFX.on = false;
+if (SD.mus === 0) MUSIC.on = false; syncSet();
 
 // ---------- цикл ----------
 window.ICON = ICON;
@@ -1395,11 +1544,11 @@ function splashTick() {
 }
 LOAD.cb = splashTick;
 setTimeout(() => { if ($('splash') && !$('splash').classList.contains('ready')) { fontsOk = true; LOAD.done = LOAD.total; splashTick(); } }, 10000);
-$('playBtn').onclick = () => { SFX.unlock(); SFX.tone(440, .08, 'triangle', .1); setTimeout(() => SFX.tone(660, .12, 'triangle', .1), 80); $('splash').classList.add('out'); setTimeout(() => $('splash').remove(), 450); };
+$('playBtn').onclick = () => { SFX.unlock(); SFX.ui(); $('splash').classList.add('out'); setTimeout(() => $('splash').remove(), 450); };
 window.__rzhStarted = true;
 ART.init(); splashTick();
 try { R.init(document.getElementById('game')); } catch (e) { console.error(e); (window.__rzhErr || []).push('графика (WebGL) не включилась: ' + (e && e.message)); window.__rzhShow && __rzhShow(); }
-reset(); buildSelect(); splashTick();
+reset(); buildSelect(); renderDaily(); splashTick();
 let last = performance.now();
 let frameErr = 0;
 function frame(now) {
@@ -1418,6 +1567,8 @@ function frameBody(now) {
     else update(dt);
     hudT -= dt; if (hudT <= 0) { hud(); hudT = .05; }
   }
+  // музыка: в меню и на паузе тише, после смерти молчит
+  MUSIC.update(S !== 'play' && S !== 'up' && S !== 'chest' ? -1 : boss ? 3 : T > 180 || threat ? 2 : T > 60 ? 1 : 0, S === 'play' ? .2 : S === 'over' || S === 'win' ? 0 : .09);
   // светлячки летают всегда
   for (const f of FLIES) { f.x += f.vx * dt + Math.sin(t + f.ph) * .3; f.y += f.vy * dt + Math.cos(t * .8 + f.ph) * .3; if (Math.abs(f.x - cam.x) > W * .7) f.x = cam.x + U.rand(-W / 2, W / 2); if (Math.abs(f.y - cam.y) > H * .7) f.y = cam.y + U.rand(-H / 2, H / 2); }
   if (S === 'menu') { cam.x += dt * 14; cam.y += dt * 6; hero.x = cam.x; hero.y = cam.y; drawPreview(t); }
@@ -1425,5 +1576,5 @@ function frameBody(now) {
   draw(t, dt);
 }
 requestAnimationFrame(frame);
-window.__G = { evoAll: () => { for (const k of ['staff','runes','sickle','bell','potion','revolver']) W8[k] = { lvl: 8, t: .2, sw: 0, evo: true }; renderSlots(); }, train: () => { trainT = 0; }, get TRAIN() { return TRAIN; }, unlock: () => { UNLOCK.swamp = true; UNLOCK.factory = true; UNLOCK.metro = true; renderMaps(); }, setMap: m => { mapSel = m; },  get HAM() { return HAM; }, drop: () => { for (const k of Object.keys(DATA.pickups)) GEMS.push({ x: hero.x + U.rand(-60, 60), y: hero.y + U.rand(-60, 60), z: 0, vz: 0, vx: 0, vy: 0, v: 1, kind: k, pull: false }); }, get S() { return S; }, start, get hero() { return hero; }, get E() { return E; }, setT: v => T = v, levelUp: () => { pendingLv++; }, map: id => { mapSel = id; }, give: (k, kind) => { if (kind === 'p') { PS[k] = 1; DATA.passives[k].apply(hero); } else W8[k] = { lvl: 8, t: .2, sw: 0 }; renderSlots(); }, chest: (dx, dy) => CHESTS.push({ x: hero.x + dx, y: hero.y + dy, t: 0 }), runes: () => { W8.runes = { lvl: 5, t: .2, sw: 0 }; }, gem: (x, y, v) => GEMS.push({ x, y, z: 0, vz: 0, vx: 0, vy: 0, v, kind: 'xp', pull: false }) };
+window.__G = { supply: () => { supplyT = 0; }, get SUPPLY() { return SUPPLY; }, get sel() { return sel; }, get mapSel() { return mapSel; }, get gold() { return gold; }, evoAll: () => { for (const k of ['staff','runes','sickle','bell','potion','revolver']) W8[k] = { lvl: 8, t: .2, sw: 0, evo: true }; renderSlots(); }, train: () => { trainT = 0; }, get TRAIN() { return TRAIN; }, unlock: () => { UNLOCK.swamp = true; UNLOCK.factory = true; UNLOCK.metro = true; renderMaps(); }, setMap: m => { mapSel = m; },  get HAM() { return HAM; }, drop: () => { for (const k of Object.keys(DATA.pickups)) GEMS.push({ x: hero.x + U.rand(-60, 60), y: hero.y + U.rand(-60, 60), z: 0, vz: 0, vx: 0, vy: 0, v: 1, kind: k, pull: false }); }, get S() { return S; }, start, get hero() { return hero; }, get E() { return E; }, setT: v => T = v, levelUp: () => { pendingLv++; }, map: id => { mapSel = id; }, give: (k, kind) => { if (kind === 'p') { PS[k] = 1; DATA.passives[k].apply(hero); } else W8[k] = { lvl: 8, t: .2, sw: 0 }; renderSlots(); }, chest: (dx, dy) => CHESTS.push({ x: hero.x + dx, y: hero.y + dy, t: 0 }), runes: () => { W8.runes = { lvl: 5, t: .2, sw: 0 }; }, gem: (x, y, v) => GEMS.push({ x, y, z: 0, vz: 0, vx: 0, vy: 0, v, kind: 'xp', pull: false }) };
 })();

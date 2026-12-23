@@ -59,6 +59,8 @@ const SFX = {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur);
   },
+  // щелчки меню: глухие и тихие, чтобы не путались с подбором опыта и гаек
+  ui() { if (this.gate('ui', 60)) this.tone(196, 0.07, 'sine', 0.09, 0.75); },
   hit() { if (this.gate('hit', 45)) { this.burst(0.07, 0.25, U.rand(900, 1600), 2); this.tone(U.rand(140, 180), 0.06, 'square', 0.06, 0.5); } },
   swing() { if (this.gate('swing', 90)) this.burst(0.16, 0.12, 600, 0.7); },
   gem(combo) { if (this.gate('gem', 30)) this.tone(520 * Math.pow(1.06, Math.min(combo, 24)), 0.09, 'sine', 0.12); },
