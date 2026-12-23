@@ -1358,7 +1358,9 @@ function fillBoard(r) {
     for (const [tag, text] of [['span', i + 1], ['span', row.nick], ['em', U.fmt(row.time)], ['b', row.kills]]) { const el = document.createElement(tag); el.textContent = text; li.appendChild(el); }
     list.appendChild(li);
   });
-  $('boardMsg').textContent = !r.total ? 'Сегодня ещё никто не играл. Будь первым' : r.rank > 20 ? `Твоё место: ${r.rank} из ${r.total}` : '';
+  // без результата ник один в таблицу не попадает — говорим, что сделать
+  $('boardMsg').textContent = !dailyBest(dailyPlan().date) ? (SAVE.data.nick ? 'Ник сохранён. Сыграй забег дня, и твой результат появится здесь' : 'Впиши ник и сыграй забег дня, чтобы попасть в таблицу')
+    : !SAVE.data.nick ? 'Впиши ник, и твой результат появится в таблице' : r.rank > 20 ? `Твоё место: ${r.rank} из ${r.total}` : '';
 }
 async function showBoard() {
   const p = dailyPlan();

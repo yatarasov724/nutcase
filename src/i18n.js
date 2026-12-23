@@ -113,7 +113,7 @@ const I18N = (() => {
     'Без аптечек': 'No Medkits', 'Аптечки не выпадают': 'No medkits drop', 'Оружие бьёт чаще': 'Your weapons attack faster',
     'Цель: положить как можно больше мутантов': 'Goal: take down as many mutants as you can',
     'Таблица': 'Ranks', 'Таблица дня': 'Daily ranks', 'Твой ник в таблице': 'Your name on the board', 'Сохранить': 'Save', 'Загружаю…': 'Loading…',
-    'Сегодня ещё никто не играл. Будь первым': 'Nobody has played today. Be the first', 'Этот ник не подходит, придумай другой': 'That name won’t do, pick another',
+    'Ник сохранён. Сыграй забег дня, и твой результат появится здесь': 'Name saved. Play the daily run and your score will show up here', 'Впиши ник и сыграй забег дня, чтобы попасть в таблицу': 'Enter a name and play the daily run to get on the board', 'Впиши ник, и твой результат появится в таблице': 'Enter a name and your score will appear on the board', 'Этот ник не подходит, придумай другой': 'That name won’t do, pick another',
     'Таблица не отвечает. Твой рекорд сохранён, отправим позже': 'The board is not responding. Your best is saved and will be sent later', 'Ник: от 2 до 16 букв и цифр': 'Name: 2 to 16 letters or digits',
     'Вылазок': 'Runs', 'Боссов повержено': 'Bosses beaten', 'Мутантов': 'Mutants', 'Время в бою': 'Time in battle', 'Лучшее время': 'Best time',
     'Больше всего за вылазку': 'Most kills in a run', 'Лучший уровень': 'Best level', 'Суперорудий собрано': 'Superweapons built', 'Гаек заработано': 'Nuts earned', 'Гаек в копилке': 'Nuts banked',
