@@ -1,0 +1,206 @@
+// Переключатель языка RU/EN.
+// Данные игры (герои, оружие, карты…) подменяются целиком из EN-словаря ниже.
+// Тексты интерфейса переводятся на лету: точное совпадение или шаблон с числами.
+const I18N = (() => {
+  const EN_DATA = {
+    heroes: {
+      bulldozer: { name: 'Bulldozer', title: 'Brute', role: 'Tank', giftName: 'Thick Hide', giftDesc: 'Below half health: +3 armor', ultName: 'Groundbreaker', ultDesc: 'Slams the hammer down, stunning everything around', lore: 'Welded his armor out of a truck bed. Doesn’t talk much.' },
+      acid: { name: 'Acid', title: 'Chemist', role: 'Control', giftName: 'Corrosion', giftDesc: 'Enemies in acid puddles take +15% damage', ultName: 'Toxic Cloud', ultDesc: 'A poison cloud that slows and eats away at everything inside', lore: 'Brews things in her gas mask that make mutants melt.' },
+      soyka: { name: 'Jay', title: 'Scout', role: 'Agility', giftName: 'Sniper’s Eye', giftDesc: 'First shot at every enemy always crits', ultName: 'Drone Swarm', ultDesc: 'Three combat drones hunt for 8 seconds', lore: 'Knows every rooftop around. Shoots before she’s spotted.' },
+      tesla: { name: 'Tesla', title: 'Engineer', role: 'Energy', giftName: 'Old School', giftDesc: '+25% experience', ultName: 'Overload', ultDesc: 'A dozen bolts strike the mutants on screen', lore: 'Built his coil from a substation transformer. Still works.' },
+      baryga: { name: 'Hustler', title: 'Trader', role: 'Chaos', giftName: 'Good Deal', giftDesc: 'Sometimes an upgrade comes twice (15%)', ultName: 'Bait', ultDesc: 'Mutants chew on each other for 5 seconds', lore: 'Will sell anything to anyone. Even mutants. Starts with a revolver and a random second weapon.' },
+    },
+    weapons: {
+      mace: { name: 'Sledgehammer', base: 'Smashes everything around you', up: 'Harder, wider, faster' },
+      runes: { name: 'Saws', base: 'Saw blades spin around you', up: '+1 saw, faster spin' },
+      sickle: { name: 'Boomerang', base: 'Flies out and cuts through', up: 'More damage, +1 boomerang every 3 levels' },
+      bell: { name: 'Siren', base: 'A sound wave knocks enemies back', up: 'Wider wave, harder hit' },
+      potion: { name: 'Acid', base: 'A jar shatters into a corrosive puddle', up: 'More puddles, last longer' },
+      bow: { name: 'Crossbow', base: 'Bolts pierce the nearest enemy', up: 'Faster, more bolts' },
+      revolver: { name: 'Revolver', base: 'A precise shot at the nearest enemy', up: 'Faster and harder, bullets pierce' },
+      staff: { name: 'Zapper', base: 'Lightning jumps between enemies', up: '+jumps, stronger charge' },
+      flamer: { name: 'Blowtorch', base: 'A jet of fire that sets enemies ablaze', up: 'Longer jet, hotter flame' },
+      mines: { name: 'Mines', base: 'Drops mines that blow up an area', up: '+1 mine, bigger blast' },
+    },
+    passives: {
+      shkura: { name: 'Armor Plates', desc: '+1 armor: every hit on you is weaker' },
+      obereg: { name: 'First Aid Kit', desc: '+20 max health' },
+      boots: { name: 'Running Shoes', desc: '+10% speed' },
+      klubok: { name: 'Magnet', desc: 'Shards fly to you from farther away' },
+      svecha: { name: 'Stimulant', desc: '+12% damage' },
+      lunny: { name: 'Amplifier', desc: '+10% attack area' },
+      voda: { name: 'Nanobandages', desc: '+0.4 health per second' },
+      canister: { name: 'Jerrycan', desc: 'All weapons reload 8% faster' },
+      scope: { name: 'Scope', desc: '+8% crit chance (crits deal double damage)' },
+      spikes: { name: 'Spikes', desc: 'Mutants that touch you get hurt' },
+    },
+    evolutions: {
+      mace: { name: 'Seismic Hammer', desc: 'Every hit sends a shockwave and stuns' },
+      potion: { name: 'Acid Rain', desc: '+2 jars, puddles 1.5× bigger and meaner' },
+      bow: { name: 'Rapid Fire', desc: 'Fires twice as often, +2 bolts, bolts go through everyone' },
+      staff: { name: 'Ball Lightning', desc: 'Twice the jumps, 60% stronger charge' },
+      runes: { name: 'Buzzsaw', desc: '+2 saws, wider circle, 60% more damage' },
+      sickle: { name: 'Homecomer', desc: '+2 boomerangs, 1.5× damage' },
+      bell: { name: 'Sonic Boom', desc: 'Double damage, stuns, heals you 5 per wave' },
+      flamer: { name: 'Napalm', desc: 'Jet twice as long, +40% damage, leaves burning puddles' },
+      mines: { name: 'Minefield', desc: '+3 mines at once, wider blast, +25% damage, stuns' },
+      revolver: { name: 'Six-Shooter', desc: 'Hits three enemies at once, bullets ricochet, +50% damage' },
+    },
+    pickups: {
+      heal: { name: 'Medkit', desc: '+40 health' },
+      speed: { name: 'Adrenaline', desc: '8 seconds: faster running and attacks' },
+      rage: { name: 'Combat Stim', desc: '8 seconds: +50% damage' },
+      magnet: { name: 'Magnet Mine', desc: 'All shards on the map fly to you' },
+      bomb: { name: 'Pipe Bomb', desc: 'Goes off on pickup and hits every mutant on screen' },
+    },
+    maps: {
+      suburb: { name: 'Rusty Suburb', desc: 'Asphalt, ruins, rusted cars', bossName: 'Cyclops' },
+      swamp: { name: 'Acid Marsh', desc: 'Water slows you a bit, light fog, toads and drowners', bossName: 'Brood Mother', unlock: 'Beat the Cyclops in the Rusty Suburb' },
+      metro: { name: 'Dead Subway', desc: 'Darkness, a ghost train and whatever lives in the tunnels', bossName: 'The Driver', unlock: 'Beat the Chief Mechanic in the Dead Factory' },
+      factory: { name: 'Dead Factory', desc: 'Conveyors, presses and barrels just waiting for an excuse', bossName: 'Chief Mechanic', unlock: 'Beat the Brood Mother in the Acid Marsh' },
+    },
+    elitePerks: { fire: 'radioactive', fast: 'rabid', tough: 'armored' },
+    meta: {
+      hp: { name: 'Armor', desc: '+8 health' }, dmg: { name: 'Strength', desc: '+5% damage' }, spd: { name: 'Speed', desc: '+3% running speed' },
+      mag: { name: 'Magnet', desc: '+12% pickup radius' }, luck: { name: 'Luck', desc: '+25% chance of potions, finds and rare cards' },
+      xp: { name: 'Experience', desc: '+5% experience' }, reroll: { name: 'Reroll', desc: '+1 card reroll per run' }, revive: { name: 'Second Chance', desc: 'One revive per run' },
+    },
+    rarity: { leg: 'Legendary', rare: 'Rare' },
+    contracts: {
+      kills: n => `Take down ${n} mutants in one run`, time: n => `Last ${n / 60} min`, lvl: n => `Reach level ${n}`,
+      evo: n => n > 1 ? `Build ${n} superweapons in one run` : 'Build any superweapon', boss: () => 'Take down a boss', hero: (n, h) => `Last ${n / 60} min as ${h}`,
+    },
+  };
+
+  // интерфейс: точные строки
+  const UI = {
+    'Пять чудиков, куча самодельного железа и очень много мутантов.': 'Five oddballs, a pile of homemade hardware and way too many mutants.',
+    'героев': 'heroes', 'видов оружия': 'weapons', 'суперорудий': 'superweapons', 'карты': 'maps',
+    'Смазываем петли…': 'Oiling the hinges…', 'Готово': 'Ready', 'Погнали': 'Let’s go',
+    'Веди пальцем — герой пойдёт следом. На компьютере — WASD': 'Drag your finger and the hero follows. On a computer — WASD',
+    'Куда идём': 'Where to', 'Выходим': 'Head out', 'Мастерская': 'Workshop', 'Заказы': 'Jobs', 'Рецепты': 'Recipes', 'Журнал': 'Log', 'Настройки': 'Settings',
+    'Местные платят гайками. Сделаешь за одну вылазку — заплатят сами, а на место старого заказа повесят новый, позаковыристее.': 'Locals pay in nuts. Finish a job in one run and you get paid; a trickier one takes its place.',
+    'По героям': 'By hero', 'По картам': 'By map', 'Звук': 'Sound', 'Графика': 'Graphics', 'Язык': 'Language', 'Сохранение': 'Saving',
+    'Всё сохраняется само. Этот код — запаска: с ним прогресс переедет в другой браузер или телефон.': 'Everything saves by itself. This code is a spare: it moves your progress to another browser or phone.',
+    'Скопировать запаску': 'Copy spare code', 'Вернуть прогресс': 'Restore progress', 'Вставь сюда код из запаски': 'Paste your spare code here',
+    'Другие карточки': 'Other cards', 'Мимо, +5 гаек': 'Pass, +5 nuts', 'Беру': 'Take it', 'ПОЕЗД!': 'TRAIN!', 'Машинист зовёт теней': 'The Driver calls the shades', 'Машинист пустил все составы': 'The Driver sends every train', 'Открыта новая карта: Мёртвая подземка': 'New map unlocked: Dead Subway', 'Завод встал. Внизу, в подземке, что-то гудит.': 'The factory is down. Something hums in the subway below.', 'Последний состав ушёл. Пока что.': 'The last train is gone. For now.', 'Перекур': 'Smoke break', 'Обратно в драку': 'Back to the fight',
+    'Отступить': 'Retreat', 'Что купил здесь — остаётся с тобой насовсем': 'What you buy here stays with you for good', 'Разобрать всё и вернуть гайки': 'Scrap it all and get the nuts back',
+    'Доведи оружие до 8-го уровня, добавь к нему пару из снаряжения и вскрой ящик элитного мутанта': 'Get a weapon to level 8, add its matching gear and crack open an elite mutant’s crate',
+    'Реванш': 'Rematch', 'В лагерь': 'Back to camp', 'Добить остальных': 'Finish the rest', 'Заново': 'Start over',
+    'Новый рекорд': 'New record', 'Его дожали': 'They got him', 'Её дожали': 'They got her',
+    'Время': 'Time', 'Повержено': 'Kills', 'Уровень': 'Level', 'Гайки в копилку': 'Nuts banked',
+    'Здоровье': 'Health', 'Скорость': 'Speed', 'Оружие': 'Weapon', 'Талант': 'Talent', 'Ульта': 'Ultimate', 'Случайное': 'Random', 'Каждый забег — новое оружие': 'A new weapon every run',
+    'Собрал!': 'Built it!', 'Что внутри': 'What’s inside', 'Максимум': 'Maxed', 'Купить': 'Buy', 'Назад': 'Back', 'Гайки': 'Nuts',
+    'Всё собрано': 'All collected', 'Горсть гаек': 'Handful of nuts', 'Полное исцеление': 'Full heal', 'Живая вода': 'Living water',
+    'Второй шанс': 'Second chance', 'Выгодная сделка: вдвойне': 'Good deal: doubled', 'Механик врубил прессы': 'The Mechanic fired up the presses',
+    'Механик сорвался: тревога до конца': 'The Mechanic snapped: alarm till the end', 'Тревога! Мутанты рвутся быстрее': 'Alarm! Mutants are rushing faster',
+    '+5 гаек, без обид': '+5 nuts, no hard feelings', 'Пригород затих. Ненадолго.': 'The suburb went quiet. Not for long.',
+    'Топи успокоились. Завод тебя заждался.': 'The marsh has settled. The factory awaits.', 'Завод встал. До утренней смены.': 'The factory stopped. Until the morning shift.',
+    'Сохранено в облаке': 'Saved to the cloud', 'Сохраняю…': 'Saving…', 'Сохранено на этом устройстве': 'Saved on this device',
+    'Код скопирован. Сохрани его где-нибудь.': 'Code copied. Keep it somewhere safe.', 'Скопируй код из поля вручную.': 'Copy the code from the field manually.',
+    'Код не подошёл. Проверь, что он вставлен целиком.': 'That code didn’t work. Check you pasted all of it.', 'Прогресс восстановлен.': 'Progress restored.',
+    'Собрано': 'Built', 'вкл': 'on', 'выкл': 'off', 'высокая': 'high', 'экономная': 'saver', 'Звук: вкл': 'Sound: on', 'Звук: выкл': 'Sound: off',
+    'Графика: высокая': 'Graphics: high', 'Графика: экономная': 'Graphics: saver', 'Рецепты суперорудий': 'Superweapon recipes', 'Рецепт': 'Recipe',
+    'вылазок': 'runs', 'побед': 'wins', 'рекорд': 'best', 'Новое оружие': 'New weapon', 'Новое снаряжение': 'New gear',
+    'Чертежи выпадают из ящиков элиты и с боссов': 'Blueprints drop from elite crates and bosses', 'Теперь это оружие будет попадаться в вылазках': 'This weapon can now show up in your runs',
+    'уязвим': 'weak', 'стойкий': 'resists', 'иммунитет': 'immune', 'Перекур ': 'Smoke break',
+    'Вылазок': 'Runs', 'Боссов повержено': 'Bosses beaten', 'Мутантов': 'Mutants', 'Время в бою': 'Time in battle', 'Лучшее время': 'Best time',
+    'Больше всего за вылазку': 'Most kills in a run', 'Лучший уровень': 'Best level', 'Суперорудий собрано': 'Superweapons built', 'Гаек заработано': 'Nuts earned', 'Гаек в копилке': 'Nuts banked',
+  };
+  const KN = { 'дробящее': 'blunt', 'режущее': 'cutting', 'колющее': 'piercing', 'огонь': 'fire', 'кислота': 'acid', 'ток': 'shock', 'взрыв': 'blast' };
+  const kn = s => s.split(', ').map(x => KN[x] || x).join(', ');
+  // шаблоны со вставками
+  const PAT = [
+    [/^Уровень (\d+)$/, m => `Level ${m[1]}`],
+    [/^Оружие (\d+) из (\d+) · снаряжение (\d+) из (\d+)$/, m => `Weapons ${m[1]}/${m[2]} · gear ${m[3]}/${m[4]}`],
+    [/^Другие карточки \((\d+)\)$/, m => `Other cards (${m[1]})`],
+    [/^Ур\. (\d+) из (\d+)(.*)$/, m => `Lv ${m[1]} of ${m[2]}` + tr(m[3])],
+    [/^ · (.+)$/, m => ' · ' + kn(m[1])],
+    [/^(Новое оружие) · (.+)$/, m => `New weapon · ${kn(m[2])}`],
+    [/^(.+): сразу до ур\. (\d+)(.*)$/, m => `${tr(m[1])}: straight to lv ${m[2]}` + tr(m[3])],
+    [/^Для суперорудия: (.+)$/, m => `Superweapon: ${m[1]}`],
+    [/^Суперорудие: \+ (.+)$/, m => `Superweapon: + ${m[1]}`],
+    [/^Суперорудие: (.+)$/, m => `Superweapon: ${m[1]}`],
+    [/^Чертёж: (.+)$/, m => `Blueprint: ${m[1]}`],
+    [/^Нужен чертёж: (.+)$/, m => `Blueprint needed: ${m[1]}`],
+    [/^(.+) 8 ур\. \+ (.+)$/, m => `${m[1]} lv 8 + ${m[2]}`],
+    [/^(.+) (\d)\/8 · (.+) (есть|нет)$/, m => `${m[1]} ${m[2]}/8 · ${m[3]} ${m[4] === 'есть' ? '✓' : '✗'}`],
+    [/^Готово — вскрой ящик элиты$/, () => 'Ready — open an elite crate'],
+    [/^(.+) готов — вскрой ящик элиты$/, m => `${m[1]} ready — open an elite crate`],
+    [/^Уровень (\d+)\. Брать нечего — держи 25 гаек$/, m => `Level ${m[1]}. Nothing left to take — have 25 nuts`],
+    [/^Угроза (\d+)\. Мутанты звереют$/, m => `Threat ${m[1]}. Mutants are getting angrier`],
+    [/^(.+) карточка: \+(\d) уровня$/, m => `${tr(m[1])} card: +${m[2]} levels`],
+    [/^(.+) в ярости$/, m => `${m[1]} is enraged`],
+    [/^(.+) вернулся — сильнее$/, m => `${m[1]} is back — stronger`],
+    [/^(.+) вышел на охоту$/, m => `${m[1]} is on the hunt`],
+    [/^(.+) поднимается из топи$/, m => `${m[1]} rises from the marsh`],
+    [/^(.+) мутант$/, m => `${m[1].charAt(0).toUpperCase() + m[1].slice(1)} mutant`],
+    [/^(.+) повержена?$/, m => `${m[1]} defeated`],
+    [/^Открыта новая карта: (.+)$/, m => `New map unlocked: ${m[1]}`],
+    [/^Точно\? Получишь (\d+) гаек$/, m => `Sure? You’ll get ${m[1]} nuts`],
+    [/^\+(\d+) гаек$/, m => `+${m[1]} nuts`],
+    [/^(.+) — уровень (\d+)$/, m => `${m[1]} — level ${m[2]}`],
+    [/^Рекорд (.+) · вылазок (\d+)(?: · побед (\d+))?$/, m => `Best ${m[1]} · runs ${m[2]}` + (m[3] ? ` · wins ${m[3]}` : '')],
+    [/^(.+) · боятся: (.+?)(?: · плевать на: (.+))?$/, m => `${m[1]} · weak to: ${kn(m[2])}` + (m[3] ? ` · shrug off: ${kn(m[3])}` : '')],
+    [/^(.+) · плевать на: (.+)$/, m => `${m[1]} · shrug off: ${kn(m[2])}`],
+    [/^Контракт выполнен: (.+) — \+(\d+) гаек$/, m => `Job done: ${m[1]} — +${m[2]} nuts`],
+    [/^Сбой: (.+)\. Обнови страницу$/, m => `Error: ${m[1]}. Reload the page`],
+    [/^(\d+) мин$/, m => `${m[1]} min`], [/^(\d+) ч (\d+) мин$/, m => `${m[1]} h ${m[2]} min`],
+    [/^(\d+) м$/, m => `${m[1]} m`],
+  ];
+  function tr(s) {
+    if (I.lang !== 'en' || !s) return s;
+    const t = s.trim(); if (!t || !/[А-Яа-яЁё]/.test(t)) return s;
+    if (UI[t] !== undefined) return s.replace(t, UI[t]);
+    for (const [re, f] of PAT) { const m = t.match(re); if (m) return s.replace(t, f(m)); }
+    return s;
+  }
+  // снимок русских данных, чтобы вернуться обратно
+  let RU = null;
+  function snapshot() {
+    const pick = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Object.fromEntries(keys.filter(x => x in v).map(x => [x, v[x]]))]));
+    RU = {
+      heroes: pick(DATA.heroes, ['name', 'title', 'role', 'giftName', 'giftDesc', 'ultName', 'ultDesc', 'lore']),
+      weapons: pick(DATA.weapons, ['name', 'base', 'up']), passives: pick(DATA.passives, ['name', 'desc']),
+      evolutions: pick(DATA.evolutions, ['name', 'desc']), pickups: pick(DATA.pickups, ['name', 'desc']),
+      maps: pick(DATA.maps, ['name', 'desc', 'bossName', 'unlock']),
+      elitePerks: Object.fromEntries(DATA.elitePerks.map(p => [p.id, p.name])),
+      meta: Object.fromEntries(DATA.meta.map(m => [m.id, { name: m.name, desc: m.desc }])),
+      rarity: Object.fromEntries(DATA.rarity.map(r => [r.id, r.name])),
+      contracts: Object.fromEntries(DATA.contracts.map(c => [c.t, c.text])),
+    };
+  }
+  function setData(src) {
+    for (const sec of ['heroes', 'weapons', 'passives', 'evolutions', 'pickups', 'maps']) for (const id in src[sec]) Object.assign(DATA[sec][id], src[sec][id]);
+    for (const p of DATA.elitePerks) p.name = src.elitePerks[p.id];
+    for (const m of DATA.meta) Object.assign(m, src.meta[m.id]);
+    for (const r of DATA.rarity) r.name = src.rarity[r.id];
+    for (const c of DATA.contracts) c.text = src.contracts[c.t];
+  }
+  // перевод DOM: текстовые узлы и подписи
+  function walk(root) {
+    if (I.lang !== 'en') return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) { const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+    if (root.querySelectorAll) for (const el of root.querySelectorAll('[placeholder],[aria-label],[title]')) for (const a of ['placeholder', 'aria-label', 'title']) { const v = el.getAttribute(a); if (v) { const t = tr(v); if (t !== v) el.setAttribute(a, t); } }
+  }
+  let obs = null;
+  const I = {
+    lang: 'ru', tr,
+    init() {
+      snapshot();
+      let l = (SAVE.data && SAVE.data.lang) || ((navigator.language || 'ru').toLowerCase().startsWith('ru') ? 'ru' : 'en');
+      this.set(l, true);
+    },
+    set(l, first) {
+      this.lang = l; document.documentElement.lang = l;
+      setData(l === 'en' ? EN_DATA : RU);
+      if (!first) SAVE.commit({ lang: l });
+      if (l === 'en') {
+        walk(document.body);
+        if (!obs) { obs = new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') { const v = tr(m.target.nodeValue); if (v !== m.target.nodeValue) m.target.nodeValue = v; } else for (const n of m.addedNodes) n.nodeType === 3 ? (n.nodeValue = tr(n.nodeValue)) : n.nodeType === 1 && walk(n); } }); obs.observe(document.body, { childList: true, subtree: true, characterData: true }); }
+      } else if (!first) { location.reload(); }
+    },
+  };
+  return I;
+})();

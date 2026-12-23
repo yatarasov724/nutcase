@@ -1,0 +1,154 @@
+// Баланс и описания «Ржави». Всё, что хочется крутить, — здесь.
+const DATA = {
+  heroes: {
+    bulldozer: { name: 'Бульдозер', title: 'Громила', role: 'Танк', hp: 140, spd: 158, weapon: 'mace', fem: false,
+                 gift: 'stone', giftName: 'Толстая шкура', giftDesc: 'Когда здоровья меньше половины, броня +3',
+                 ult: 'slam', ultName: 'Землетряс', ultDesc: 'Удар кувалдой о землю подбрасывает и оглушает всех вокруг', ultCd: 22,
+                 lore: 'Сварил себе броню из кузова грузовика. Говорит мало.' },
+    acid:      { name: 'Кислота', title: 'Химик', role: 'Контроль', hp: 100, spd: 150, weapon: 'potion', fem: true,
+                 gift: 'eye', giftName: 'Разъедание', giftDesc: 'Враги в кислотных лужах получают +15% урона',
+                 ult: 'mire', ultName: 'Токсичное облако', ultDesc: 'Ядовитое облако вокруг замедляет и разъедает всех внутри', ultCd: 24,
+                 lore: 'Варит в противогазе то, от чего мутанты плавятся.' },
+    soyka:     { name: 'Сойка', title: 'Разведчица', role: 'Ловкость', hp: 85, spd: 186, weapon: 'bow', fem: true,
+                 gift: 'instinct', giftName: 'Глаз снайпера', giftDesc: 'Первый выстрел по каждому врагу — всегда крит',
+                 ult: 'wolves', ultName: 'Рой дронов', ultDesc: 'Три боевых дрона охотятся 8 секунд', ultCd: 20,
+                 lore: 'Знает каждую крышу в округе. Стреляет раньше, чем её заметят.' },
+    tesla:     { name: 'Тесла', title: 'Инженер', role: 'Энергия', hp: 95, spd: 146, weapon: 'staff', fem: false,
+                 gift: 'wisdom', giftName: 'Старая школа', giftDesc: '+25% к получаемому опыту',
+                 ult: 'storm', ultName: 'Перегрузка', ultDesc: 'Дюжина разрядов бьёт по мутантам на экране', ultCd: 26,
+                 lore: 'Собрал катушку из трансформатора подстанции. Она ещё работает.' },
+    baryga:    { name: 'Барыга', title: 'Торговец', role: 'Хаос', hp: 90, spd: 158, weapon: 'revolver', fem: false,
+                 gift: 'luck', giftName: 'Выгодная сделка', giftDesc: 'Иногда улучшение достаётся дважды (15%)',
+                 ult: 'balagan', ultName: 'Приманка', ultDesc: 'Мутанты 5 секунд грызут друг друга', ultCd: 24,
+                 lore: 'Продаст что угодно кому угодно. Даже мутантам. Стартует с револьвером и случайным вторым оружием.' },
+  },
+  heroR: 14,
+  currency: 'гайки',
+
+  weapons: {
+    mace:   { name: 'Кувалда', base: 'Круговой удар вокруг героя', up: 'Сильнее, шире и чаще', max: 8 },
+    runes:  { name: 'Пилы', base: 'Диски-пилы кружат вокруг', up: '+пила, быстрее вращение', max: 8 },
+    sickle: { name: 'Бумеранг', locked: true, base: 'Летит и режет насквозь', up: 'Больше урон, +бумеранг каждые 3 уровня', max: 8 },
+    bell:   { name: 'Сирена', locked: true, base: 'Звуковая волна отбрасывает врагов', up: 'Шире волна, сильнее удар', max: 8 },
+    potion: { name: 'Кислота', base: 'Банка разбивается в едкую лужу', up: 'Больше луж, дольше действуют', max: 8 },
+    bow:    { name: 'Арбалет', base: 'Болты в ближайшего врага насквозь', up: 'Чаще, больше болтов', max: 8 },
+    revolver: { name: 'Револьвер', base: 'Меткий выстрел в ближайшего врага', up: 'Чаще и больнее, пули пробивают', max: 8 },
+    staff:  { name: 'Разрядник', base: 'Молния скачет между врагами', up: '+прыжки, сильнее разряд', max: 8 },
+    flamer: { name: 'Паяльная лампа', locked: true, base: 'Струя огня в ближайших, поджигает', up: 'Длиннее струя, жарче огонь', max: 8 },
+    mines:  { name: 'Мины', locked: true, base: 'Оставляет мины позади, взрыв по области', up: '+мина, мощнее взрыв', max: 8 },
+  },
+
+  passives: {
+    shkura: { name: 'Бронепластины', desc: '+1 броня: каждый удар по тебе слабее', max: 5, apply: h => h.armor += 1 },
+    obereg: { name: 'Аптечка', desc: '+20 к здоровью', max: 5, apply: h => { h.max += 20; h.hp += 20; } },
+    boots:  { name: 'Беговые кроссовки', desc: '+10% скорости', max: 5, apply: h => h.spd *= 1.1 },
+    klubok: { name: 'Магнит', desc: 'Осколки летят к тебе издалека', max: 5, apply: h => h.mag *= 1.4 },
+    svecha: { name: 'Стимулятор', desc: '+12% урона', max: 5, apply: h => h.dmg += .12 },
+    lunny:  { name: 'Усилитель', desc: '+10% площадь атак', max: 5, apply: h => h.area += .1 },
+    voda:   { name: 'Нанобинты', desc: '+0.4 здоровья в секунду', max: 5, apply: h => h.regen += .4 },
+    canister: { name: 'Канистра', desc: 'Всё оружие перезаряжается на 8% быстрее', max: 5, apply: h => h.cd *= .92 },
+    scope:  { name: 'Оптика', desc: '+8% шанс критического удара (крит — двойной урон)', max: 5, apply: h => h.crit += .08 },
+    spikes: { name: 'Шипы', desc: 'Мутант, задевший тебя, получает урон', max: 5, apply: h => h.thorns += 15 },
+  },
+
+  // суперорудия: оружие на 8 уровне + нужное улучшение → вскрыть ящик элитного мутанта
+  evolutions: {
+    mace:   { needs: 'shkura', name: 'Сейсмомолот', desc: 'Каждый удар — ударная волна, враги оглушены' },
+    potion: { needs: 'lunny', name: 'Кислотный дождь', desc: '+2 банки, лужи в полтора раза больше и злее' },
+    bow:    { needs: 'boots', name: 'Скорострел', desc: 'Стреляет вдвое чаще, +2 болта, болты прошивают всех' },
+    staff:  { needs: 'svecha', name: 'Шаровая молния', desc: 'Вдвое больше прыжков, разряд на 60% сильнее' },
+    runes:  { needs: 'obereg', name: 'Циркулярка', desc: '+2 пилы, шире круг, урон на 60% выше' },
+    sickle: { needs: 'klubok', name: 'Возвращенец', desc: '+2 бумеранга, урон в полтора раза выше' },
+    bell:   { needs: 'voda', name: 'Звуковой удар', desc: 'Двойной урон, оглушает и лечит тебя на 5 за волну' },
+    flamer: { needs: 'canister', name: 'Напалм', desc: 'Струя вдвое длиннее, урон +40%, огонь оставляет горящие лужи' },
+    mines:  { needs: 'spikes', name: 'Минное поле', desc: '+3 мины за раз, взрыв шире, урон +25%, оглушает' },
+    revolver: { needs: 'scope', name: 'Шестизарядник', desc: 'Стреляет сразу в трёх врагов, пули рикошетят, урон +50%' },
+  },
+
+  // зелья и находки: подбираются касанием
+  pickups: {
+    heal:   { name: 'Аптечка', desc: '+40 здоровья', chance: .02, col: '#ff6a5a' , cd: 15 },
+    speed:  { name: 'Адреналин', desc: '8 секунд: быстрее бег и атаки', chance: .006, col: '#5fb8ff', buff: 8 , cd: 40 },
+    rage:   { name: 'Боевой стим', desc: '8 секунд: +50% урона', chance: .006, col: '#ff4a2a', buff: 8 , cd: 40 },
+    magnet: { name: 'Магнитная мина', desc: 'Все осколки на карте летят к тебе', chance: .004, col: '#e8e2d0' , cd: 50 },
+    bomb:   { name: 'Самодельная бомба', desc: 'Взрывается при подборе и бьёт всех мутантов на экране', chance: .003, col: '#ffb347' , cd: 70 },
+  },
+
+  enemies: {
+    gul:      { r: 12, hp: 14, spd: 52, dmg: 9, xp: 1, col: '#d6ff6a', mods: { fire: 1.3 } },
+    rat:      { r: 10, hp: 8, spd: 108, dmg: 7, xp: 1, col: '#ff4a3a', mods: { fire: 1.5, blunt: 1.3 } },
+    marauder: { r: 12, hp: 30, spd: 76, dmg: 12, xp: 2, col: '#ff5a3a', heal: true, mods: { pierce: .6, acid: 1.5 } },
+    slime:    { r: 22, hp: 95, spd: 34, dmg: 18, xp: 5, col: '#9dff4a', mud: true, mods: { blunt: .5, acid: .2, fire: 1.6 } },
+    cyclops:  { r: 46, hp: 3200, spd: 50, dmg: 26, xp: 80, col: '#ffcf3a', boss: true, mods: { pierce: 1.25, blunt: .8 } },
+    toad:     { r: 14, hp: 22, spd: 62, dmg: 7, xp: 2, col: '#d6ff3a', ranged: true, mods: { shock: 1.6, acid: .2 } },
+    leech:    { r: 10, hp: 8, spd: 105, dmg: 4, xp: 1, col: '#ff5ab0', heal: true, mods: { fire: 1.6, cut: 1.4, acid: .5 } },
+    drowned:  { r: 13, hp: 34, spd: 44, dmg: 10, xp: 3, col: '#cfeaff', emerge: true, mods: { shock: 1.7, fire: .5 } },
+    mother:   { r: 50, hp: 3000, spd: 34, dmg: 20, xp: 100, col: '#9dff4a', boss: true, mods: { fire: 1.3, acid: .3 } },
+    robot:    { r: 15, hp: 30, spd: 40, dmg: 10, xp: 3, col: '#ffb060', armor: 3, mods: { shock: 1.8, acid: 1.4, pierce: .5, cut: .6 } },
+    welder:   { r: 13, hp: 30, spd: 56, dmg: 9, xp: 3, col: '#ffd23a', welder: true, mods: { fire: .1, blast: .6, pierce: 1.5 } },
+    bomber:   { r: 11, hp: 12, spd: 128, dmg: 0, xp: 2, col: '#ff5a3a', bomber: true, mods: { fire: 2, pierce: 1.3 } },
+    xbarrel:  { r: 14, hp: 1, spd: 0, dmg: 0, xp: 0, col: '#ff6a1f', barrel: true },
+    shade:    { r: 12, hp: 26, spd: 70, dmg: 10, xp: 3, col: '#7af0ff', shade: true, mods: { pierce: .4, cut: .6, shock: 1.6, fire: 1.4 } },
+    lineman:  { r: 13, hp: 36, spd: 50, dmg: 10, xp: 3, col: '#ff9a3a', trapper: true, mods: { shock: 1.4, fire: 1.3, blunt: .7 } },
+    blind:    { r: 17, hp: 70, spd: 92, dmg: 16, xp: 5, col: '#ffb0c0', blind: true, mods: { blunt: 1.5, acid: 1.3, cut: .6 } },
+    driver:   { r: 58, hp: 6400, spd: 36, dmg: 26, xp: 170, col: '#ffd23a', boss: true, mods: { shock: 1.5, pierce: .7, blunt: .8 } },
+    crane:    { r: 56, hp: 5200, spd: 30, dmg: 24, xp: 140, col: '#ffd23a', boss: true, mods: { shock: 1.4, pierce: .7, cut: .7 } },
+  },
+  // карты: тайлы, декор, кто спавнится, босс
+  maps: {
+    suburb: { name: 'Ржавый пригород', desc: 'Асфальт, руины, ржавые машины', boss: 'cyclops', bossName: 'Циклоп',
+      tiles: ['tile_asphalt', 'tile_dirt'], props: ['barrel', 'radbarrel', 'crystal', 'wreck', 'lamp', 'tires', 'block'],
+      base: 'gul', mid: 'marauder', late: 'slime', pack: 'rat', elites: ['gul', 'marauder', 'slime'] },
+    swamp: { name: 'Кислотные топи', desc: 'Вода чуть замедляет, лёгкий туман, жабы и утопленники', boss: 'mother', bossName: 'Болотная матка',
+      tiles: ['tile_mud', 'tile_water'], props: ['tree', 'pipe', 'sunkcar', 'reeds', 'wbarrel', 'logshroom', 'sign'],
+      base: 'drowned', mid: 'toad', late: 'slime', pack: 'leech', elites: ['drowned', 'toad', 'slime'],
+      water: true, fog: true, unlock: 'Победи Циклопа в Ржавом пригороде' },
+    factory: { name: 'Мёртвый завод', desc: 'Конвейеры, прессы и бочки, которым только дай повод', boss: 'crane', bossName: 'Главный механик',
+      tiles: ['tile_concrete', 'tile_plate'], props: ['lathe', 'pipes', 'cabinet', 'pallets', 'lathe', 'pipes', 'cabinet'],
+      base: 'robot', mid: 'welder', late: 'bomber', pack: 'rat', packMul: 2.2, elites: ['robot', 'welder', 'bomber'],
+      factory: true, unlock: 'Победи Болотную матку в Кислотных топях' },
+    metro: { name: 'Мёртвая подземка', desc: 'Темнота, поезд-призрак и те, кто живёт в тоннелях', boss: 'driver', bossName: 'Машинист',
+      tiles: ['tile_metro', 'tile_concrete'], props: ['slamp', 'bench', 'turnstile', 'pillar', 'junk', 'slamp', 'pillar'],
+      base: 'lineman', mid: 'blind', late: 'shade', pack: 'rat', elites: ['lineman', 'blind', 'shade'],
+      metro: true, dark: true, unlock: 'Победи Главного механика на Мёртвом заводе' },
+  },
+  bossName: 'Циклоп',
+  zoneName: 'Ржавый пригород',
+
+  elitePerks: [
+    { id: 'fire', name: 'радиоактивный', col: '#9dff4a' },
+    { id: 'fast', name: 'бешеный', col: '#5ff5e0' },
+    { id: 'tough', name: 'бронированный', col: '#c9a0ff' },
+  ],
+
+  // мастерская: постоянные улучшения за гайки между забегами
+  // цены растут по кривой: первые уровни доступны сразу, последние — цель на десятки забегов
+  meta: [
+    { id: 'hp',     name: 'Броня',        desc: '+8 к здоровью',                 icon: 'obereg', max: 10, base: 60,  k: 1.45 },
+    { id: 'dmg',    name: 'Сила',         desc: '+5% урона',                     icon: 'svecha', max: 10, base: 80,  k: 1.5 },
+    { id: 'spd',    name: 'Скорость',     desc: '+3% бега',                      icon: 'boots',  max: 5,  base: 120, k: 1.6 },
+    { id: 'mag',    name: 'Магнит',       desc: '+12% радиуса сбора',            icon: 'klubok', max: 5,  base: 70,  k: 1.55 },
+    { id: 'luck',   name: 'Удача',        desc: '+25% шанс зелий, находок и редких карт', icon: 'chest', max: 5, base: 150, k: 1.6 },
+    { id: 'xp',     name: 'Опыт',         desc: '+5% опыта',                     icon: 'gem1',   max: 8,  base: 90,  k: 1.5 },
+    { id: 'reroll', name: 'Перевыбор',    desc: '+1 переброс карточек за забег', icon: 'gold',   max: 3,  base: 300, k: 2.2 },
+    { id: 'revive', name: 'Второй шанс',  desc: 'Одно воскрешение за забег',     icon: 'p_heal', max: 2,  base: 1500, k: 2.5 },
+  ],
+
+  // контракты: задания между забегами, за них — гайки
+  contracts: [
+    { t: 'kills', text: n => `Положи ${n} мутантов за вылазку`, steps: [300, 600, 1000, 1600, 2500], reward: [120, 220, 380, 600, 900] },
+    { t: 'time',  text: n => `Протяни ${n / 60} мин`,       steps: [180, 300, 420, 600, 900], reward: [100, 200, 350, 550, 900] },
+    { t: 'lvl',   text: n => `Вырасти до ${n} уровня`,          steps: [12, 18, 25, 32, 40], reward: [100, 200, 320, 500, 800] },
+    { t: 'evo',   text: n => n > 1 ? `Собери ${n} суперорудия за одну вылазку` : 'Собери любое суперорудие', steps: [1, 2, 3], reward: [250, 500, 900] },
+    { t: 'boss',  text: () => 'Завали босса', steps: [1], reward: [400] },
+    { t: 'hero',  text: (n, h) => `Протяни ${n / 60} мин за героя ${h}`, steps: [240, 360, 480], reward: [200, 350, 550] },
+  ],
+  // редкость карточек улучшений
+  rarity: [{ id: 'leg', name: 'Легендарная', lv: 3, ch: .03 }, { id: 'rare', name: 'Редкая', lv: 2, ch: .12 }],
+  slots: 5,  // максимум 5 видов оружия и 5 видов снаряжения за забег
+  bossAt: 300,
+  eliteEvery: 95,
+  // после 5-й минуты каждая минута поднимает «угрозу»: враги крепче, бьют больнее, их больше
+  threatFrom: 300, threatStep: 60, threatHp: .22, threatDmg: .18, bossRepeat: 150,
+  xpNext: l => 5 + l * 4 + Math.floor(l ** 1.45),
+};

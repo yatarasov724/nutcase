@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Спрайты Ржави</title>
+<style>body{background:#2a2a2a;color:#eee;font:14px sans-serif;padding:16px}canvas{background:#3a3f36;display:block;margin:4px 0 16px;image-rendering:auto;max-width:100%}</style></head>
+<body><p>Листы спрайтов: правый клик → «Сохранить картинку» в assets/sprites/&lt;имя&gt;.png</p><div id="out"></div>
+<script src="sprites.js"></script>
+<script>for(const n of SPR.names){const c=SPR.sheet(n);c.id=n;const h=document.createElement('p');h.textContent=n+'.png';out.append(h,c)}</script>
+</body></html>
