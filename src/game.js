@@ -580,6 +580,7 @@ const HINTS = [
   { text: TOUCH ? 'Веди пальцем по экрану, чтобы ходить' : 'Ходи стрелками, WASD или мышью', done: t => t.walked > 1.5 },
   { text: 'Оружие бьёт само. Не давай себя окружить', done: t => t.time > 6 },
   { text: 'Собирай кристаллы: за уровень дают новое умение', done: t => hero.lvl > 1 || t.time > 9 },
+  { text: 'Прокачивай оружие и бери его пару: получится суперорудие', done: t => t.time > 7 },
   { text: 'Ульта снизу сработает сама, когда зарядится', done: t => t.time > 6 },
 ];
 function tutUpdate(dt) {
@@ -740,6 +741,13 @@ function applyChoice(c) {
   }
   renderSlots();
 }
+// формула суперорудия прямо на карточке: что уже есть и чего не хватает
+function recipeHint(wk, c) {
+  if (!wk || !DATA.evolutions[wk] || !WOPEN(wk)) return '';
+  const e = DATA.evolutions[wk], lvl = W8[wk]?.lvl || 0, has = !!PS[e.needs];
+  const pair = c.kind === 'w' ? has : lvl > 0 && !has;
+  return `<small class="frm${pair ? ' hot' : ''}">${pair ? '<strong>Пара к твоему!</strong>' : ''}<span><img src="${ICON(wk)}" alt=""><u>${lvl}/${DATA.weapons[wk].max}</u><u>+</u><img src="${ICON(e.needs)}" alt=""><u>${has ? 'есть' : 'нет'}</u><u>=</u><strong>${e.name}</strong></span></small>`;
+}
 function cardHTML(c, i) {
   let name, desc, tag, ic;
   const to = c.l + (c.rar ? c.rar.lv : 1);
@@ -747,10 +755,8 @@ function cardHTML(c, i) {
   else if (c.kind === 'p') { const d = DATA.passives[c.k]; name = d.name; desc = d.desc; tag = c.rar ? `${c.rar.name}: сразу до ур. ${to}` : c.l ? `Ур. ${c.l + 1} из ${d.max}` : 'Новое снаряжение'; ic = c.k; }
   else if (c.kind === 'gold') { name = 'Горсть гаек'; desc = '+25 гаек'; tag = 'Всё собрано'; ic = 'gold'; }
   else { name = 'Живая вода'; desc = 'Полное исцеление'; tag = 'Всё собрано'; ic = 'heal'; }
-  let hint = '';
-  if (c.kind === 'w' && DATA.evolutions[c.k]) hint = 'Суперорудие: + ' + DATA.passives[DATA.evolutions[c.k].needs].name;
-  if (c.kind === 'p') { const wk = Object.keys(DATA.evolutions).filter(k => DATA.evolutions[k].needs === c.k); if (wk.length) hint = 'Для суперорудия: ' + wk.map(k => DATA.weapons[k].name).join(', '); }
-  return `<button class="card${c.kind === 'p' ? ' pas' : ''}${c.rar ? ' r-' + c.rar.id : ''}" data-i="${i}" style="animation-delay:${i * 70}ms"><img src="${ICON(ic)}" alt=""><span><b>${name}</b><em>${desc}</em><i>${tag}</i>${hint ? `<small>${hint}</small>` : ''}</span></button>`;
+  const hint = c.kind === 'w' ? recipeHint(c.k, c) : c.kind === 'p' ? recipeHint(Object.keys(DATA.evolutions).find(k => DATA.evolutions[k].needs === c.k), c) : '';
+  return `<button class="card${c.kind === 'p' ? ' pas' : ''}${c.rar ? ' r-' + c.rar.id : ''}" data-i="${i}" style="animation-delay:${i * 70}ms"><img src="${ICON(ic)}" alt=""><span><b>${name}</b><em>${desc}</em><i>${tag}</i>${hint}</span></button>`;
 }
 let curChoices = [];
 function levelUp() {
@@ -815,7 +821,7 @@ function buffsUpdate() {
 const evoReady = k => W8[k] && !W8[k].evo && W8[k].lvl >= DATA.weapons[k].max && DATA.evolutions[k] && PS[DATA.evolutions[k].needs];
 const readyNotified = new Set();
 function renderRecipes(inRun) {
-  $('recList').innerHTML = Object.keys(DATA.evolutions).map(k => {
+  $('recList').innerHTML = '<ol class="howto"><li>Бери новое оружие, когда растёт уровень: всего до пяти</li><li>Прокачай оружие до 8 и возьми его пару из этого списка</li><li>Победи большого мутанта и подбери ящик: оружие станет суперорудием</li></ol>' + Object.keys(DATA.evolutions).map(k => {
     const e = DATA.evolutions[k], w = DATA.weapons[k], p = DATA.passives[e.needs];
     let st = '';
     if (inRun) {
@@ -1305,7 +1311,7 @@ function renderMaps() {
   const m = DATA.maps[mapView], open = UNLOCK[mapView], i = MAPIDS.indexOf(mapView);
   const arrow = (d, label, path) => `<button class="marr" data-d="${d}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`;
   $('maps').innerHTML = arrow(-1, 'Назад', 'M15 5 8 12l7 7') +
-    `<div class="mapc${open ? ' on' : ' locked'}">${open ? '' : '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>'}<div><b>${m.name}</b><small>${open ? `Карта ${i + 1} из ${MAPIDS.length}` : m.unlock}</small></div></div>` +
+    `<div class="mapc${open ? ' on' : ' locked'}"><div><b>${open ? '' : '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>'}<span>${m.name}</span></b><small>${open ? `Карта ${i + 1} из ${MAPIDS.length}` : m.unlock}</small></div></div>` +
     arrow(1, 'Вперёд', 'M9 5l7 7-7 7');
   $('go').disabled = !open;
   $('goSub').textContent = open ? MAP().name + ' · ' + mapHint(mapSel) : 'Эта карта пока закрыта';
@@ -1642,7 +1648,8 @@ function frameBody(now) {
     hudT -= dt; if (hudT <= 0) { hud(); hudT = .05; }
   }
   // музыка: в меню и на паузе тише, после смерти молчит
-  MUSIC.update(S !== 'play' && S !== 'up' && S !== 'chest' ? -1 : boss ? 3 : T > 180 || threat ? 2 : T > 60 ? 1 : 0, S === 'play' ? .2 : S === 'over' || S === 'win' ? 0 : .09);
+  // музыка только в забеге: в меню, на паузе и на итогах тишина, слышны одни щелчки
+  MUSIC.update(boss ? 3 : T > 180 || threat ? 2 : T > 60 ? 1 : 0, S === 'play' ? .2 : S === 'up' || S === 'chest' ? .09 : 0);
   // светлячки летают всегда
   for (const f of FLIES) { f.x += f.vx * dt + Math.sin(t + f.ph) * .3; f.y += f.vy * dt + Math.cos(t * .8 + f.ph) * .3; if (Math.abs(f.x - cam.x) > W * .7) f.x = cam.x + U.rand(-W / 2, W / 2); if (Math.abs(f.y - cam.y) > H * .7) f.y = cam.y + U.rand(-H / 2, H / 2); }
   if (S === 'menu') { cam.x += dt * 14; cam.y += dt * 6; hero.x = cam.x; hero.y = cam.y; drawPreview(t); }

@@ -1,5 +1,5 @@
 // Фоновая музыка: играется кодом через WebAudio, без файлов.
-// Уровень -1 — меню и пауза (только мягкий фон), 0 — начало забега, 1 — после минуты, 2 — после трёх минут и при угрозе, 3 — босс.
+// Играет только в забеге. Уровень 0 — начало, 1 — после минуты, 2 — после трёх минут и при угрозе, 3 — босс.
 const MUSIC = {
   on: true, out: null, step: 0, next: 0, level: 0,
   // аккорды по такту: ля минор — фа — соль — ми минор; у босса — тревожный полутон
@@ -12,7 +12,7 @@ const MUSIC = {
     if (!this.out) { this.out = c.createGain(); this.out.gain.value = 0; this.out.connect(c.destination); }
     const vol = this.on && SFX.on ? volume : 0;
     this.out.gain.setTargetAtTime(vol, c.currentTime, .3);
-    if (!vol) { this.next = 0; return; }
+    if (!vol) { this.next = 0; this.step = 0; return; }   // новый забег начинается с начала такта
     if (this.next < c.currentTime) this.next = c.currentTime + .05;   // после паузы не догоняем пропущенное
     while (this.next < c.currentTime + .15) {
       // уровень меняется только на сильной доле такта, чтобы не рвать ритм
@@ -27,7 +27,6 @@ const MUSIC = {
     const s = step % 16, bar = (step / 16 | 0) % 4, L = this.level;
     const root = (L === 3 ? this.BOSS : this.ROOTS)[bar], minor = bar === 0 || bar === 3 || L === 3;
     if (s === 0) this.pad(root * 4, minor, t, L === 3 ? 1.9 : 2.4);
-    if (L < 0) return;   // в меню ни барабанов, ни баса
     // бас
     const bass = [[0, 8], [0, 6, 8, 14], [0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 3, 6, 8, 10, 11, 14]][L];
     if (bass.includes(s)) this.note(root * (L > 1 && s % 8 === 6 ? 2 : 1), t, .22, 'sawtooth', .22, 420);

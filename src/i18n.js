@@ -120,6 +120,9 @@ const I18N = (() => {
     'Оружие бьёт само. Не давай себя окружить': 'Weapons fire on their own. Don’t get surrounded', 'Собирай кристаллы: за уровень дают новое умение': 'Pick up crystals: each level gives a new skill',
     'Ульта снизу сработает сама, когда зарядится': 'Your ultimate fires by itself once charged',
     'Вперёд': 'Next', 'Эта карта пока закрыта': 'This map is still locked',
+    'есть': 'got it', 'нет': 'none', 'Пара к твоему!': 'Pairs with yours!', 'Суперорудие: прокачай оружие до 8, возьми его пару и подбери ящик с большого мутанта': 'Super weapon: get a weapon to 8, take its pair, then grab a big mutant’s crate',
+    'Бери новое оружие, когда растёт уровень: всего до пяти': 'Take new weapons when you level up: five at most', 'Прокачай оружие до 8 и возьми его пару из этого списка': 'Get a weapon to 8 and take its pair from this list',
+    'Победи большого мутанта и подбери ящик: оружие станет суперорудием': 'Beat a big mutant and grab the crate: the weapon becomes a super weapon', 'Прокачивай оружие и бери его пару: получится суперорудие': 'Upgrade a weapon and take its pair to make a super weapon',
     'Вылазок': 'Runs', 'Боссов повержено': 'Bosses beaten', 'Мутантов': 'Mutants', 'Время в бою': 'Time in battle', 'Лучшее время': 'Best time',
     'Больше всего за вылазку': 'Most kills in a run', 'Лучший уровень': 'Best level', 'Суперорудий собрано': 'Superweapons built', 'Гаек заработано': 'Nuts earned', 'Гаек в копилке': 'Nuts banked',
   };
