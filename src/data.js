@@ -107,7 +107,7 @@ const DATA = {
       tiles: ['tile_concrete', 'tile_plate'], props: ['lathe', 'pipes', 'cabinet', 'pallets', 'lathe', 'pipes', 'cabinet'],
       base: 'robot', mid: 'welder', late: 'bomber', pack: 'rat', packMul: 2.2, elites: ['robot', 'welder', 'bomber'],
       factory: true, unlock: 'Победи Болотную матку в Кислотных топях' },
-    metro: { name: 'Мёртвая подземка', desc: 'Темнота, поезд-призрак и те, кто живёт в тоннелях', boss: 'driver', bossName: 'Машинист',
+    metro: { name: 'Тёмная подземка', desc: 'Темнота, поезд-призрак и те, кто живёт в тоннелях', boss: 'driver', bossName: 'Машинист',
       tiles: ['tile_metro', 'tile_concrete'], props: ['slamp', 'bench', 'turnstile', 'pillar', 'junk', 'slamp', 'pillar'],
       base: 'lineman', mid: 'blind', late: 'shade', pack: 'rat', elites: ['lineman', 'blind', 'shade'],
       metro: true, dark: true, unlock: 'Победи Главного механика на Мёртвом заводе' },

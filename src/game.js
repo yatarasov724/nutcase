@@ -573,6 +573,34 @@ let alarm = 0, alarmT = 60, pressT = 5, barrelT = 1;
 // пригород: раз в минуту-полторы с неба падает ящик снабжения, за ним надо успеть
 let SUPPLY = null, supplyT = 40;
 const SUPPLY_LIFE = 22, SUPPLY_FALL = 1.4;
+// подсказки только тому, кто ещё не сыграл ни одного забега
+let TUT = null;
+const TOUCH = matchMedia('(pointer:coarse)').matches;
+const HINTS = [
+  { text: TOUCH ? 'Веди пальцем по экрану, чтобы ходить' : 'Ходи стрелками, WASD или мышью', done: t => t.walked > 1.5 },
+  { text: 'Оружие бьёт само. Не давай себя окружить', done: t => t.time > 6 },
+  { text: 'Собирай кристаллы: за уровень дают новое умение', done: t => hero.lvl > 1 || t.time > 9 },
+  { text: 'Ульта снизу сработает сама, когда зарядится', done: t => t.time > 6 },
+];
+function tutUpdate(dt) {
+  if (!TUT) return;
+  TUT.time += dt; if (hero.moving) TUT.walked += dt;
+  if (TUT.time < 2.5 || !HINTS[TUT.i].done(TUT)) return;
+  TUT.i++; TUT.time = 0;
+  if (TUT.i >= HINTS.length) { TUT = null; SAVE.commit({ tut: 1 }); }
+}
+function drawHint() {
+  if (!TUT || S !== 'play') return;
+  const words = I18N.tr(HINTS[TUT.i].text).split(' '), lines = [''];
+  cx.save(); cx.font = "700 15px 'PT Sans',sans-serif"; cx.textAlign = 'center';
+  const max = Math.min(300, W - 48);
+  for (const w of words) { const s = lines[lines.length - 1], n = s ? s + ' ' + w : w; if (s && cx.measureText(n).width > max) lines.push(w); else lines[lines.length - 1] = n; }
+  const bw = Math.max(...lines.map(s => cx.measureText(s).width)) + 28, bh = lines.length * 20 + 16, y = H - 130 - bh;
+  cx.fillStyle = 'rgba(14,16,12,.88)'; cx.strokeStyle = '#e2b42a'; cx.lineWidth = 2;
+  cx.fillRect(W / 2 - bw / 2, y, bw, bh); cx.strokeRect(W / 2 - bw / 2, y, bw, bh);
+  cx.fillStyle = '#ece5d6'; lines.forEach((s, i) => cx.fillText(s, W / 2, y + 23 + i * 20));
+  cx.restore();
+}
 function supplyUpdate(dt) {
   if (mapSel !== 'suburb') return;
   if (!SUPPLY) {
@@ -653,6 +681,7 @@ function factoryUpdate(dt) {
 }
 function spawnUpdate(dt) {
   factoryUpdate(dt);
+  tutUpdate(dt);
   const mul = boss ? .5 : 1;
   spawnT -= dt;
   if (spawnT <= 0 && E.length < 320) {
@@ -1108,6 +1137,7 @@ function drawSupply(ox, oy, t) {
 function drawMarkers(ox, oy, t) {
   const pad = 34;
   drawSupply(ox, oy, t);
+  drawHint();
   if (DAILY) {  // правило дня всё время перед глазами
     const r = DAILY.rule, y = SAT() + 72;
     cx.save(); cx.textAlign = 'center'; cx.lineWidth = 3; cx.strokeStyle = 'rgba(0,0,0,.75)';
@@ -1244,7 +1274,7 @@ function victory() {
   let unl = '';
   if (DAILY) { /* карты открывает только обычный забег */ }
   else if (mapSel === 'suburb' && !UNLOCK.swamp) { UNLOCK.swamp = true; unl = 'Открыта новая карта: Кислотные топи'; SAVE.commit({ unlock: UNLOCK }); }
-  if (mapSel === 'factory' && !UNLOCK.metro) { UNLOCK.metro = true; unl = 'Открыта новая карта: Мёртвая подземка'; SAVE.commit({ unlock: UNLOCK }); }
+  if (mapSel === 'factory' && !UNLOCK.metro) { UNLOCK.metro = true; unl = 'Открыта новая карта: Тёмная подземка'; SAVE.commit({ unlock: UNLOCK }); }
   if (mapSel === 'swamp' && !UNLOCK.factory) { UNLOCK.factory = true; unl = 'Открыта новая карта: Мёртвый завод'; SAVE.commit({ unlock: UNLOCK }); }
   $('winUnlock').textContent = unl; $('winUnlock').style.display = unl ? '' : 'none';
   $('winTitle').textContent = MAP().bossName + (mapSel === 'swamp' ? ' повержена' : ' повержен');
@@ -1267,15 +1297,28 @@ function drawPortraits() {
     ART.drawHero(x, fakeHero(b.dataset.id, 5.2 * 64 / ART.SIZE[b.dataset.id]), 112, 312, 0);
   }
 }
+// локации — одна строка со стрелками (на телефоне можно смахнуть)
+const MAPIDS = Object.keys(DATA.maps);
+let mapView = null;   // что сейчас показано: закрытую карту можно посмотреть, но не выбрать
 function renderMaps() {
-  $('maps').innerHTML = Object.keys(DATA.maps).map(id => {
-    const m = DATA.maps[id], open = UNLOCK[id];
-    return `<button class="mapc${id === mapSel ? ' on' : ''}${open ? '' : ' locked'}" data-id="${id}"${open ? '' : ` data-tip="${m.unlock}"`}>${open ? '' : '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>'}<b>${m.name}</b></button>`;
-  }).join('');
-  const st = SAVE.data.stats || {}, mb = (st.mapBest || {})[mapSel] || 0;
-  $('goSub').textContent = MAP().name + ' · ' + mapHint(mapSel);
+  if (mapView === null || UNLOCK[mapView]) mapView = mapSel;
+  const m = DATA.maps[mapView], open = UNLOCK[mapView], i = MAPIDS.indexOf(mapView);
+  const arrow = (d, label, path) => `<button class="marr" data-d="${d}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`;
+  $('maps').innerHTML = arrow(-1, 'Назад', 'M15 5 8 12l7 7') +
+    `<div class="mapc${open ? ' on' : ' locked'}">${open ? '' : '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>'}<div><b>${m.name}</b><small>${open ? `Карта ${i + 1} из ${MAPIDS.length}` : m.unlock}</small></div></div>` +
+    arrow(1, 'Вперёд', 'M9 5l7 7-7 7');
+  $('go').disabled = !open;
+  $('goSub').textContent = open ? MAP().name + ' · ' + mapHint(mapSel) : 'Эта карта пока закрыта';
 }
-$('maps').addEventListener('click', e => { const b = e.target.closest('.mapc'); if (!b) return; const id = b.dataset.id; if (!UNLOCK[id]) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); toast(DATA.maps[id].unlock); return; } mapSel = id; SAVE.commit({ map: id }); renderMaps(); });
+function turnMap(d) {
+  mapView = MAPIDS[(MAPIDS.indexOf(mapView) + d + MAPIDS.length) % MAPIDS.length];
+  if (UNLOCK[mapView]) { mapSel = mapView; SAVE.commit({ map: mapSel }); }
+  SFX.init(); SFX.ui(); renderMaps();
+}
+$('maps').addEventListener('click', e => { const b = e.target.closest('.marr'); if (b) turnMap(+b.dataset.d); });
+let swipeX = null;
+$('maps').addEventListener('pointerdown', e => { swipeX = e.clientX; });
+$('maps').addEventListener('pointerup', e => { if (swipeX !== null && Math.abs(e.clientX - swipeX) > 40) turnMap(e.clientX < swipeX ? 1 : -1); swipeX = null; });
 function fillInfo(id) {
   const d = DATA.heroes[id], w = DATA.weapons[d.weapon];
   $('hLore').textContent = d.lore;
@@ -1327,7 +1370,7 @@ function drawPreview(t) {
 }
 
 function start() {
-  recordRun(); SFX.init(); reset(); runRec = false; runBoss = 0; ctMsgs = []; renderSlots(); S = 'play';
+  recordRun(); SFX.init(); reset(); TUT = !SAVE.data.tut && !(SAVE.data.stats || {}).runs ? { i: 0, time: 0, walked: 0 } : null; runRec = false; runBoss = 0; ctMsgs = []; renderSlots(); S = 'play';
   ['menu', 'over', 'win', 'pause', 'up', 'chest'].forEach(hide);
   $('bossbar').classList.remove('on');
   for (let i = 0; i < 26; i++) FLIES.push({ x: U.rand(-W, W), y: U.rand(-H, H), vx: U.rand(-12, 12), vy: U.rand(-12, 12), ph: Math.random() * 6 });
@@ -1349,6 +1392,24 @@ function renderDaily() {
   $('dailyGood').textContent = '+ ' + p.rule.good;
   $('dailyBest').textContent = b ? 'Сегодня: ' + b : '';
 }
+// поделиться результатом
+const SITE = 'https://yatarasov724.github.io/nutcase/';
+async function share() {
+  const en = I18N.lang === 'en', daily = DAILY ? I18N.tr(DAILY.rule.name) : '';
+  const text = en ? `Nutcase${daily ? `, daily run “${daily}”` : ''}: ${kills} mutants down in ${U.fmt(T)}. Can you beat that?`
+    : `Nutcase${daily ? `, забег дня «${daily}»` : ''}: повержено мутантов — ${kills}, время ${U.fmt(T)}. Побьёшь?`;
+  if (navigator.share) {
+    try { await navigator.share({ text, url: SITE }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text + ' ' + SITE); return 'Скопировано. Вставь в любой чат'; }
+  catch (e) { return SITE.replace('https://', ''); }
+}
+for (const b of document.querySelectorAll('.share')) b.onclick = async () => {
+  const said = await share(); if (!said) return;
+  b.textContent = said; setTimeout(() => b.textContent = 'Поделиться результатом', 2500);
+};
+
 // таблица дня
 let boardFrom = 'menu';
 function fillBoard(r) {
@@ -1366,8 +1427,19 @@ async function showBoard() {
   const p = dailyPlan();
   $('boardRule').textContent = p.rule.name; $('nick').value = SAVE.data.nick || '';
   $('boardList').textContent = ''; $('boardMsg').textContent = 'Загружаю…';
+  $('prevTop').textContent = $('prevMe').textContent = '';
+  showYesterday();
   try { fillBoard(await BOARD.load(p.date)); }
   catch (e) { $('boardMsg').textContent = e.message === 'nick' ? 'Этот ник не подходит, придумай другой' : 'Таблица не отвечает. Твой рекорд сохранён, отправим позже'; }
+}
+async function showYesterday() {
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  const date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  try {
+    const r = await BOARD.top(date); if (!r.top.length) return;
+    $('prevTop').textContent = `Вчера первое место: ${r.top[0].nick}, мутантов: ${r.top[0].kills}`;
+    if (r.rank) $('prevMe').textContent = `Вчера твоё место: ${r.rank} из ${r.total}`;
+  } catch (e) { /* без вчерашнего дня таблица всё равно полезна */ }
 }
 const openBoard = from => { boardFrom = from; hide(from); show('board'); showBoard(); };
 $('boardBtn').onclick = () => openBoard('menu'); $('overBoard').onclick = () => openBoard('over');
@@ -1578,5 +1650,14 @@ function frameBody(now) {
   draw(t, dt);
 }
 requestAnimationFrame(frame);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) && self === top) {
+  addEventListener('load', () => setTimeout(async () => {
+    try {
+      await navigator.serviceWorker.register('sw.js');
+      const reg = await navigator.serviceWorker.ready;
+      reg.active.postMessage({ cache: [location.href.split('#')[0], ...performance.getEntriesByType('resource').map(e => e.name)] });
+    } catch (e) { console.warn('офлайн-режим не включился', e); }
+  }, 1500));
+}
 window.__G = { supply: () => { supplyT = 0; }, get SUPPLY() { return SUPPLY; }, get sel() { return sel; }, get mapSel() { return mapSel; }, get gold() { return gold; }, evoAll: () => { for (const k of ['staff','runes','sickle','bell','potion','revolver']) W8[k] = { lvl: 8, t: .2, sw: 0, evo: true }; renderSlots(); }, train: () => { trainT = 0; }, get TRAIN() { return TRAIN; }, unlock: () => { UNLOCK.swamp = true; UNLOCK.factory = true; UNLOCK.metro = true; renderMaps(); }, setMap: m => { mapSel = m; },  get HAM() { return HAM; }, drop: () => { for (const k of Object.keys(DATA.pickups)) GEMS.push({ x: hero.x + U.rand(-60, 60), y: hero.y + U.rand(-60, 60), z: 0, vz: 0, vx: 0, vy: 0, v: 1, kind: k, pull: false }); }, get S() { return S; }, start, get hero() { return hero; }, get E() { return E; }, setT: v => T = v, levelUp: () => { pendingLv++; }, map: id => { mapSel = id; }, give: (k, kind) => { if (kind === 'p') { PS[k] = 1; DATA.passives[k].apply(hero); } else W8[k] = { lvl: 8, t: .2, sw: 0 }; renderSlots(); }, chest: (dx, dy) => CHESTS.push({ x: hero.x + dx, y: hero.y + dy, t: 0 }), runes: () => { W8.runes = { lvl: 5, t: .2, sw: 0 }; }, gem: (x, y, v) => GEMS.push({ x, y, z: 0, vz: 0, vx: 0, vy: 0, v, kind: 'xp', pull: false }) };
 })();

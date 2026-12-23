@@ -12,8 +12,8 @@ const reply = (body, status, origin) => new Response(JSON.stringify(body), {
 });
 
 // даты с клиента местные, поэтому пускаем вчера, сегодня и завтра по UTC
-const dayOk = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
-  [-1, 0, 1].some(k => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10) === d);
+const dayOk = (d, from = -1) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
+  [-2, -1, 0, 1].filter(k => k >= from).some(k => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10) === d);
 const idOk = p => typeof p === 'string' && /^[0-9a-f]{32}$/.test(p);
 
 async function top(db, date, player) {
@@ -37,7 +37,7 @@ export default {
 
     if (request.method === 'GET' && url.pathname === '/top') {
       const date = url.searchParams.get('date');
-      if (!dayOk(date)) return reply({ error: 'date' }, 400, origin);
+      if (!dayOk(date, -2)) return reply({ error: 'date' }, 400, origin);
       return reply(await top(env.DB, date, url.searchParams.get('player')), 200, origin);
     }
 

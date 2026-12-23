@@ -20,6 +20,9 @@ const BOARD = {
     } finally { clearTimeout(to); }
   },
 
+  // вчерашняя таблица: кто победил и где был сам
+  top(date) { return this.call('/top?date=' + date + '&player=' + this.player()); },
+
   // отправляет сегодняшний рекорд (если есть ник и результат) и возвращает таблицу
   load(date) {
     const d = SAVE.data.daily, mine = d && d.date === date && d.best > 0;
