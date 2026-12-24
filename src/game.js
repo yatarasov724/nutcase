@@ -173,7 +173,7 @@ function kill(e) {
     $('bossbar').classList.remove('on');
     bossNext = T + DATA.bossRepeat; recordBoss();
     { const bp = findBlueprint(true); if (bp) setTimeout(() => banner('Чертёж: ' + DATA.weapons[bp].name), 900); }
-    if (!bossN) setTimeout(() => victory(), 1400);
+    if (!bossN) winT = 1.4;
   }
 }
 
@@ -700,6 +700,8 @@ function spawnUpdate(dt) {
   if (packT <= 0) { packT = Math.max(threat ? 6 : 9, 20 - T / 30); const a = Math.random() * 6.283, n = Math.round((8 + Math.floor(T / 25)) * (MAP().packMul || 1) * (rule('horde') ? 2 : 1)); for (let i = 0; i < n; i++) spawnEnemy(MAP().pack, { a: a + U.rand(-.22, .22) }); }
   eliteT -= dt;
   if (eliteT <= 0) { eliteT = Math.max(35, DATA.eliteEvery - threat * 10) / (rule('elite') ? 3 : 1); const types = T > 120 ? MAP().elites : MAP().elites.slice(0, 2); const e = spawnEnemy(U.pick(types), { elite: true }); banner(e.elite.name[0].toUpperCase() + e.elite.name.slice(1) + ' мутант'); }
+  // победа отсчитывается игровым временем: открытое улучшение, ящик или пауза её только откладывают
+  if (winT > 0 && (winT -= dt) <= 0) victory();
   if (bossSpawned && !boss && bossNext && T >= bossNext) { bossNext = 0; bossN++; boss = spawnEnemy(MAP().boss); SFX.boss(); FX.shake(.5); $('bossbar').classList.add('on'); banner(MAP().bossName + ' вернулся — сильнее'); }
   if (!bossSpawned && T >= DATA.bossAt) {
     bossSpawned = true; boss = spawnEnemy(MAP().boss); SFX.boss(); FX.shake(.5);
@@ -1265,7 +1267,7 @@ function banner(text, small) {
 
 const show = id => $(id).classList.add('on'), hide = id => $(id).classList.remove('on');
 
-let quitting = false;
+let winT = 0, quitting = false, runWon = false; // победа остаётся победой, даже если после неё нажали «Продолжить»
 function gameOver(quit) {
   quitting = !!quit; S = 'over'; bank(); recordRun(); const nb = T > best;
   if (nb) { best = T; SAVE.commit({ best }); }
@@ -1278,7 +1280,7 @@ function gameOver(quit) {
   show('over');
 }
 function victory() {
-  if (S !== 'play') return; S = 'win'; bank();
+  if (S !== 'play') return; S = 'win'; runWon = true; bank();
   let unl = '';
   if (DAILY) { /* карты открывает только обычный забег */ }
   else if (mapSel === 'suburb' && !UNLOCK.swamp) { UNLOCK.swamp = true; unl = 'Открыта новая карта: Кислотные топи'; SAVE.commit({ unlock: UNLOCK }); }
@@ -1378,7 +1380,7 @@ function drawPreview(t) {
 }
 
 function start() {
-  recordRun(); SFX.init(); reset(); TUT = !SAVE.data.tut && !(SAVE.data.stats || {}).runs ? { i: 0, time: 0, walked: 0 } : null; runRec = false; runNo = ((SAVE.data.stats || {}).runs || 0) + 1; runId = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); BOARD.begin(runId); runBoss = 0; ctMsgs = []; renderSlots(); S = 'play';
+  recordRun(); SFX.init(); reset(); TUT = !SAVE.data.tut && !(SAVE.data.stats || {}).runs ? { i: 0, time: 0, walked: 0 } : null; runRec = false; runNo = ((SAVE.data.stats || {}).runs || 0) + 1; runId = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); BOARD.begin(runId); runWon = false; winT = 0; runBoss = 0; ctMsgs = []; renderSlots(); S = 'play';
   ['menu', 'over', 'win', 'pause', 'up', 'chest'].forEach(hide);
   $('bossbar').classList.remove('on');
   for (let i = 0; i < 26; i++) FLIES.push({ x: U.rand(-W, W), y: U.rand(-H, H), vx: U.rand(-12, 12), vy: U.rand(-12, 12), ph: Math.random() * 6 });
@@ -1403,14 +1405,16 @@ function renderDaily() {
 // поделиться результатом
 const SITE = 'https://yatarasov724.github.io/nutcase/';
 async function share() {
-  const en = I18N.lang === 'en', daily = DAILY ? I18N.tr(DAILY.rule.name) : '';
-  const text = en ? `Nutcase${daily ? `, daily run “${daily}”` : ''}: ${kills} mutants down in ${U.fmt(T)}. Can you beat that?`
-    : `Nutcase${daily ? `, забег дня «${daily}»` : ''}: повержено мутантов — ${kills}, время ${U.fmt(T)}. Побьёшь?`;
+  const en = I18N.lang === 'en', tr = v => I18N.tr(v);
+  const who = `${tr(DATA.heroes[sel].name)}, ${tr(MAP().name)}`, daily = DAILY ? tr(DAILY.rule.name) : '';
+  // ссылка идёт внутри текста: если передать её отдельно, многие приложения берут только её
+  const msg = (en ? [`Nutcase: ${kills} mutants down in ${U.fmt(T)}. Can you beat that?`, daily ? `Daily run “${daily}” · ${who}` : who]
+    : [`Nutcase: повержено мутантов — ${kills} за ${U.fmt(T)}. Побьёшь?`, daily ? `Забег дня «${daily}» · ${who}` : who]).concat(SITE).join('\n');
   if (navigator.share) {
-    try { await navigator.share({ text, url: SITE }); return; }
+    try { await navigator.share({ text: msg }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(text + ' ' + SITE); return 'Скопировано. Вставь в любой чат'; }
+  try { await navigator.clipboard.writeText(msg); return 'Скопировано. Вставь в любой чат'; }
   catch (e) { return SITE.replace('https://', ''); }
 }
 for (const b of document.querySelectorAll('.share')) b.onclick = async () => {
@@ -1582,7 +1586,7 @@ function sendRun(ending) {
 }
 function recordRun() {
   if (runRec || !hero) return; runRec = true;
-  sendRun(S === 'over' ? (quitting ? 'quit' : 'death') : S === 'win' ? 'win' : 'quit');
+  sendRun(runWon ? 'win' : S === 'over' ? (quitting ? 'quit' : 'death') : 'quit');
   ctMsgs = ctCheck(); if (ctMsgs.length) updNuts();
   const st = JSON.parse(JSON.stringify(SAVE.data.stats || {}));
   const had = earned().map(t => t.id);
@@ -1591,7 +1595,7 @@ function recordRun() {
   mx(st, 'bestTime', Math.floor(T)); mx(st, 'bestKills', kills); mx(st, 'bestLvl', hero.lvl); mx(st, 'bestGold', gold);
   st.hero = st.hero || {}; const hs = st.hero[sel] = st.hero[sel] || {}; hs.runs = (hs.runs || 0) + 1; mx(hs, 'best', Math.floor(T)); hs.kills = (hs.kills || 0) + kills;
   st.mapBest = st.mapBest || {}; mx(st.mapBest, mapSel, Math.floor(T));
-  if (S === 'win') st.wins = { ...(st.wins || {}), [mapSel]: ((st.wins || {})[mapSel] || 0) + 1 };
+  if (runWon) st.wins = { ...(st.wins || {}), [mapSel]: ((st.wins || {})[mapSel] || 0) + 1 };
   SAVE.commit({ stats: st });
   for (const t of earned()) if (!had.includes(t.id)) ctMsgs.push('Новое звание: ' + t.name);
   if (!DAILY && kills > 0 && (kills > (BOARD.mine(mapSel)?.kills || 0) || BOARD.mine(mapSel)?.refused)) {
@@ -1672,7 +1676,7 @@ for (const b of document.querySelectorAll('.langChip')) b.onclick = e => { e.sto
 $('statBtn').onclick = () => { renderStats(); hide('menu'); show('stat'); }; $('statBack').onclick = () => { hide('stat'); show('menu'); };
 $('setBtn').onclick = () => { syncSet(); SAVE.setState(SAVE.cloudState); hide('menu'); show('settings'); }; $('setBack').onclick = () => { hide('settings'); show('menu'); };
 // вкладку свернули или закрыли посреди забега: запоминаем, где остановились (конец забега это перезапишет)
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!runRec && S !== 'menu') sendRun('left'); if (S === 'play' || S === 'pause' || S === 'up' || S === 'chest') bank(); if (S === 'play') togglePause(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!runRec && S !== 'menu') sendRun(runWon ? 'win' : 'left'); if (S === 'play' || S === 'pause' || S === 'up' || S === 'chest') bank(); if (S === 'play') togglePause(); } });
 window.addEventListener('pagehide', () => { if (S !== 'menu') bank(); });
 // облако прислало более полный прогресс
 SAVE.onChange = d => { NUTS = d.nuts; META = d.meta; UNLOCK = d.unlock; best = d.best || 0; if (!UNLOCK[mapSel]) mapSel = 'suburb'; updNuts(); renderMaps(); SAVE.setState(SAVE.cloudState); };
