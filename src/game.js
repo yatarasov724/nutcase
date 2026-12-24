@@ -1265,8 +1265,9 @@ function banner(text, small) {
 
 const show = id => $(id).classList.add('on'), hide = id => $(id).classList.remove('on');
 
-function gameOver() {
-  S = 'over'; bank(); recordRun(); const nb = T > best;
+let quitting = false;
+function gameOver(quit) {
+  quitting = !!quit; S = 'over'; bank(); recordRun(); const nb = T > best;
   if (nb) { best = T; SAVE.commit({ best }); }
   const hd = DATA.heroes[sel], fem = hd.fem;
   $('overT').textContent = nb ? 'Новый рекорд' : (fem ? 'Её дожали' : 'Его дожали');
@@ -1377,7 +1378,7 @@ function drawPreview(t) {
 }
 
 function start() {
-  recordRun(); SFX.init(); reset(); TUT = !SAVE.data.tut && !(SAVE.data.stats || {}).runs ? { i: 0, time: 0, walked: 0 } : null; runRec = false; runBoss = 0; ctMsgs = []; renderSlots(); S = 'play';
+  recordRun(); SFX.init(); reset(); TUT = !SAVE.data.tut && !(SAVE.data.stats || {}).runs ? { i: 0, time: 0, walked: 0 } : null; runRec = false; runNo = ((SAVE.data.stats || {}).runs || 0) + 1; runId = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); BOARD.begin(runId); runBoss = 0; ctMsgs = []; renderSlots(); S = 'play';
   ['menu', 'over', 'win', 'pause', 'up', 'chest'].forEach(hide);
   $('bossbar').classList.remove('on');
   for (let i = 0; i < 26; i++) FLIES.push({ x: U.rand(-W, W), y: U.rand(-H, H), vx: U.rand(-12, 12), vy: U.rand(-12, 12), ph: Math.random() * 6 });
@@ -1424,7 +1425,27 @@ function fillRows(r) {
   r.top.forEach((row, i) => {
     const li = document.createElement('li'); if (row.me) li.className = 'me';
     for (const [tag, text] of [['span', i + 1], ['span', row.nick], ['em', U.fmt(row.time)], ['b', row.kills]]) { const el = document.createElement(tag); el.textContent = text; li.appendChild(el); }
-    if (row.hero && DATA.heroes[row.hero]) { const h = document.createElement('small'); h.textContent = DATA.heroes[row.hero].name; li.children[1].appendChild(h); }
+    const title = TITLES.find(t => t.id === row.title), hero = DATA.heroes[row.hero];
+    if (title || hero) {
+      const h = document.createElement('small');
+      for (const [tag, text] of [['i', title?.name], ['span', hero?.name]]) if (text) { if (h.firstChild) h.append(' · '); const el = document.createElement(tag); el.textContent = text; h.appendChild(el); }
+      li.children[1].appendChild(h);
+    }
+    const parts = String(row.build || '').split('|').map(p => p.split(',').filter(Boolean).map(x => x.split(':')));
+    if (parts.some(p => p.length)) {
+      const box = document.createElement('div'); box.className = 'build';
+      parts.forEach((p, n) => {
+        const line = document.createElement('p');
+        for (const [k, v] of p) {
+          const d = (n ? DATA.passives : DATA.weapons)[k]; if (!d) continue;
+          const evo = v.endsWith('*'), c = document.createElement('span'), img = document.createElement('img'), cap = document.createElement('u');
+          img.src = ICON(k); img.alt = ''; cap.textContent = (evo ? DATA.evolutions[k].name : d.name);
+          const lv = document.createElement('u'); lv.textContent = evo ? '★' : parseInt(v); c.append(img, cap, lv); if (evo) c.className = 'evo'; line.appendChild(c);
+        }
+        box.appendChild(line);
+      });
+      li.appendChild(box); li.classList.add('has'); li.onclick = () => { li.classList.toggle('open'); SFX.ui(); };
+    }
     list.appendChild(li);
   });
 }
@@ -1432,6 +1453,7 @@ function fillBoard(r) {
   fillRows(r);
   // без результата ник один в таблицу не попадает — говорим, что сделать
   const day = boardTab === 'day', mine = day ? dailyBest(dailyPlan().date) : BOARD.mine(boardMapId);
+  if (r.refused) { $('boardMsg').textContent = 'Старый рекорд в таблицу не засчитан. Сыграй ещё забег при связи'; return; }
   $('boardMsg').textContent = !mine ? (day ? (SAVE.data.nick ? 'Ник сохранён. Сыграй забег дня, и твой результат появится здесь' : 'Впиши ник и сыграй забег дня, чтобы попасть в таблицу')
       : (SAVE.data.nick ? 'Сыграй на этой карте, и твой результат появится здесь' : 'Впиши ник и сыграй на этой карте, чтобы попасть в таблицу'))
     : !SAVE.data.nick ? 'Впиши ник, и твой результат появится в таблице' : r.rank > 20 ? `Твоё место: ${r.rank} из ${r.total}` : '';
@@ -1443,12 +1465,14 @@ async function showBoard() {
   $('boardRule').textContent = day ? p.rule.name : 'Мутанты за один обычный забег, лучший результат за всё время';
   $('boardMapName').textContent = DATA.maps[boardMapId].name;
   $('nick').value = SAVE.data.nick || '';
+  renderTitles();
   $('boardList').textContent = ''; $('boardMsg').textContent = 'Загружаю…';
   $('prevTop').textContent = $('prevMe').textContent = '';
   if (day) showYesterday();
   try { const r = await (day ? BOARD.load(p.date) : BOARD.map(boardMapId)); if (req === boardReq) fillBoard(r); }
   catch (e) { if (req === boardReq) $('boardMsg').textContent = e.message === 'nick' ? 'Этот ник не подходит, придумай другой' : 'Таблица не отвечает. Твой рекорд сохранён, отправим позже'; }
 }
+$('titleSel').onchange = e => { SAVE.commit({ title: e.target.value }); SFX.ui(); showBoard(); };
 $('boardTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; boardTab = b.dataset.t; SFX.ui(); showBoard(); };
 $('boardMap').onclick = e => { const b = e.target.closest('.marr'); if (!b) return; boardMapId = MAPIDS[(MAPIDS.indexOf(boardMapId) + +b.dataset.d + MAPIDS.length) % MAPIDS.length]; SFX.ui(); showBoard(); };
 async function showYesterday() {
@@ -1527,24 +1551,57 @@ function renderContracts() {
 
 // ---------- статистика ----------
 let runRec = true;
+// ---------- звания ----------
+const earned = () => TITLES.filter(t => t.has(SAVE.data.stats || {}, SAVE.data.unlock || {}));
+// выбранное звание, а пока не выбирали — самое почётное из заработанных
+function myTitle() {
+  const have = earned(), pick = SAVE.data.title;
+  return pick === 'none' ? '' : have.some(t => t.id === pick) ? pick : have.length ? have[have.length - 1].id : '';
+}
+window.myTitle = myTitle;
+function renderTitles() {
+  const have = earned(), cur = myTitle(), sel_ = $('titleSel');
+  sel_.textContent = '';
+  for (const [id, name] of [['none', 'Без звания'], ...have.map(t => [t.id, t.name])]) { const o = document.createElement('option'); o.value = id; o.textContent = name; sel_.appendChild(o); }
+  sel_.value = cur || 'none';
+  const left = TITLES.filter(t => !have.includes(t));
+  $('titleMore').style.display = left.length ? '' : 'none';
+  $('titleLeft').innerHTML = left.map(t => `<p><b>${t.name}</b> <span>${t.how}</span></p>`).join('');
+}
+// сборка забега строкой: «оружие|предметы»
+const listOf = (o, f) => Object.entries(o).map(([k, v]) => k + ':' + f(v)).join(',');
+const buildNow = () => listOf(W8, w => w.lvl + (w.evo ? '*' : '')) + '|' + listOf(PS, l => l);
+
+// статистика забега без ника и номера игрока: только что происходило
+let runId = '', runNo = 1;
+function sendRun(ending) {
+  if (!runId || !hero) return;
+  BOARD.run({ id: runId, map: mapSel, hero: sel, daily: !!DAILY, n: runNo, touch: matchMedia('(pointer: coarse)').matches,
+    time: Math.floor(T), kills, lvl: hero.lvl, ending,
+    weapons: listOf(W8, w => w.lvl + (w.evo ? '*' : '')), passives: listOf(PS, l => l) });
+}
 function recordRun() {
   if (runRec || !hero) return; runRec = true;
+  sendRun(S === 'over' ? (quitting ? 'quit' : 'death') : S === 'win' ? 'win' : 'quit');
   ctMsgs = ctCheck(); if (ctMsgs.length) updNuts();
   const st = JSON.parse(JSON.stringify(SAVE.data.stats || {}));
+  const had = earned().map(t => t.id);
   const add = (k, v) => st[k] = (st[k] || 0) + v, mx = (o, k, v) => { o[k] = Math.max(o[k] || 0, v); };
   add('runs', 1); add('kills', kills); add('time', Math.floor(T)); add('evos', Object.values(W8).filter(w => w.evo).length);
   mx(st, 'bestTime', Math.floor(T)); mx(st, 'bestKills', kills); mx(st, 'bestLvl', hero.lvl); mx(st, 'bestGold', gold);
   st.hero = st.hero || {}; const hs = st.hero[sel] = st.hero[sel] || {}; hs.runs = (hs.runs || 0) + 1; mx(hs, 'best', Math.floor(T)); hs.kills = (hs.kills || 0) + kills;
   st.mapBest = st.mapBest || {}; mx(st.mapBest, mapSel, Math.floor(T));
+  if (S === 'win') st.wins = { ...(st.wins || {}), [mapSel]: ((st.wins || {})[mapSel] || 0) + 1 };
   SAVE.commit({ stats: st });
-  if (!DAILY && kills > 0 && kills > (BOARD.mine(mapSel)?.kills || 0)) {
+  for (const t of earned()) if (!had.includes(t.id)) ctMsgs.push('Новое звание: ' + t.name);
+  if (!DAILY && kills > 0 && (kills > (BOARD.mine(mapSel)?.kills || 0) || BOARD.mine(mapSel)?.refused)) {
     const maps = { ...(SAVE.data.maps || {}) };
-    maps[mapSel] = { kills, time: Math.floor(T), hero: sel };
+    maps[mapSel] = { kills, time: Math.floor(T), hero: sel, build: buildNow(), run: runId };
     SAVE.commit({ maps });
     if (BOARD.url && SAVE.data.nick) BOARD.map(mapSel).catch(() => {});
   }
-  if (DAILY && kills >= dailyBest(DAILY.date)) {
-    SAVE.commit({ daily: { date: DAILY.date, best: kills, time: Math.floor(T) } });
+  if (DAILY && (kills >= dailyBest(DAILY.date) || SAVE.data.daily?.refused)) {
+    SAVE.commit({ daily: { date: DAILY.date, best: kills, time: Math.floor(T), build: buildNow(), run: runId } });
     if (BOARD.url && SAVE.data.nick) BOARD.load(DAILY.date).catch(() => {});
   }
 }
@@ -1593,7 +1650,7 @@ $('shopReset').onclick = () => {
 $('again').onclick = start; $('again2').onclick = start; $('toMenu').onclick = toMenu; $('toMenu2').onclick = toMenu;
 $('cont').onclick = () => { hide('win'); S = 'play'; };
 $('pauseBtn').onclick = togglePause; $('resume').onclick = togglePause;
-$('quit').onclick = () => { hide('pause'); gameOver(); };
+$('quit').onclick = () => { hide('pause'); gameOver(true); };
 let recFrom = 'menu';
 const openRec = from => { recFrom = from; renderRecipes(from === 'pause'); hide(from); show('recipes'); };
 $('recBtn').onclick = () => openRec('menu'); $('recBtn2').onclick = () => openRec('pause');
@@ -1614,7 +1671,8 @@ $('langM').onclick = () => I18N.set(I18N.lang === 'en' ? 'ru' : 'en');
 for (const b of document.querySelectorAll('.langChip')) b.onclick = e => { e.stopPropagation(); I18N.set(I18N.lang === 'en' ? 'ru' : 'en'); };
 $('statBtn').onclick = () => { renderStats(); hide('menu'); show('stat'); }; $('statBack').onclick = () => { hide('stat'); show('menu'); };
 $('setBtn').onclick = () => { syncSet(); SAVE.setState(SAVE.cloudState); hide('menu'); show('settings'); }; $('setBack').onclick = () => { hide('settings'); show('menu'); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S === 'play' || S === 'pause' || S === 'up' || S === 'chest') bank(); if (S === 'play') togglePause(); } });
+// вкладку свернули или закрыли посреди забега: запоминаем, где остановились (конец забега это перезапишет)
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!runRec && S !== 'menu') sendRun('left'); if (S === 'play' || S === 'pause' || S === 'up' || S === 'chest') bank(); if (S === 'play') togglePause(); } });
 window.addEventListener('pagehide', () => { if (S !== 'menu') bank(); });
 // облако прислало более полный прогресс
 SAVE.onChange = d => { NUTS = d.nuts; META = d.meta; UNLOCK = d.unlock; best = d.best || 0; if (!UNLOCK[mapSel]) mapSel = 'suburb'; updNuts(); renderMaps(); SAVE.setState(SAVE.cloudState); };

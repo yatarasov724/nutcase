@@ -335,6 +335,13 @@ body:not(.st-play):not(.st-up):not(.st-chest):not(.st-pause) #hud,body:not(.st-p
 #boardList small{display:block;font-size:11px;color:#4e4537}
 #boardList{list-style:none;padding:0;display:grid;gap:4px}
 #boardList li{display:grid;grid-template-columns:30px 1fr auto auto;gap:10px;align-items:center;padding:7px 10px;background:var(--linen);color:var(--ink);border:2px solid var(--ink)}
+#boardList li.has{cursor:pointer}#boardList li.has>b::after{content:'▾';margin-left:6px;font-size:12px}#boardList li.open>b::after{content:'▴'}
+#boardList small i{font-style:normal;font-weight:700;color:#8a3d12}
+#boardList .build{display:none;grid-column:1/-1;border-top:2px solid var(--ink);padding-top:6px}#boardList li.open .build{display:grid;gap:4px}
+#boardList .build p{display:flex;flex-wrap:wrap;gap:4px 10px;margin:0}#boardList .build span{display:flex;align-items:center;gap:4px;font-size:12px}
+#boardList .build img{width:24px;height:24px;object-fit:contain}#boardList .build u{text-decoration:none}#boardList .build u:last-child{font-weight:700}#boardList .build .evo u{color:#8a3d12}
+.titleRow{display:flex;align-items:center;gap:8px;color:var(--paper);font-size:14px}.titleRow select{flex:1;padding:8px;background:#1e221c;border:2px solid #3a352c;color:var(--paper);font:14px 'Russo One',sans-serif}
+#titleMore{color:var(--paper);font-size:13px}#titleMore summary{cursor:pointer}#titleMore p{margin:6px 0 0}#titleMore span{opacity:.75}
 #boardList li.me{background:#e2b42a}#boardList em{font-style:normal;color:#4e4537;font-size:13px}#boardList b{font:16px 'Russo One',sans-serif}
 #dailyBtn{flex:1;display:grid;grid-template-columns:1fr auto;gap:1px 8px;text-align:left;padding:7px 10px;background:#1e221c;border:2px solid #5fb8ff;color:var(--paper);cursor:pointer}
 #dailyBtn b{font:13px/1.2 'Russo One',sans-serif}#dailyBtn em{font:700 12px/1.2 'PT Sans',sans-serif;font-style:normal;color:#e2b42a}
@@ -597,6 +604,8 @@ body:not(.st-play):not(.st-up):not(.st-chest):not(.st-pause) #hud,body:not(.st-p
   <div id="boardMap"><button class="marr" data-d="-1" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button><b id="boardMapName"></b><button class="marr" data-d="1" aria-label="Вперёд"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
   <p class="hint" id="boardRule"></p>
   <form class="panel sheet" id="nickForm"><label for="nick">Твой ник в таблице</label><div class="nickRow"><input id="nick" maxlength="16" autocomplete="off" placeholder="2–16 знаков"><button class="btn2" type="submit">Сохранить</button></div></form>
+  <div class="titleRow"><label for="titleSel">Звание</label><select id="titleSel"></select></div>
+  <details id="titleMore"><summary>Как получить другие звания</summary><div id="titleLeft"></div></details>
   <p class="hint" id="boardMsg"></p>
   <ol id="boardList"></ol>
   <div id="boardPrev"><p class="hint" id="prevTop"></p><p class="hint" id="prevMe"></p></div>
@@ -663,15 +672,15 @@ setTimeout(function () {
 </script>
 <script src="vendor/pixi.min.js"></script>
 <script src="vendor/pixi-filters.js"></script>
-<script src="src/util.js?v=1798069000"></script>
-<script src="src/save.js?v=1798069000"></script>
-<script src="src/data.js?v=1798069000"></script>
-<script src="src/i18n.js?v=1798069000"></script>
-<script src="src/art.js?v=1798069000"></script>
-<script src="src/music.js?v=1798069000"></script>
-<script src="src/board.js?v=1798069000"></script>
-<script src="src/fx.js?v=1798069000"></script>
-<script src="src/render.js?v=1798069000"></script>
-<script src="src/game.js?v=1798069000"></script>
+<script src="src/util.js?v=1798157000"></script>
+<script src="src/save.js?v=1798157000"></script>
+<script src="src/data.js?v=1798157000"></script>
+<script src="src/i18n.js?v=1798157000"></script>
+<script src="src/art.js?v=1798157000"></script>
+<script src="src/music.js?v=1798157000"></script>
+<script src="src/board.js?v=1798157000"></script>
+<script src="src/fx.js?v=1798157000"></script>
+<script src="src/render.js?v=1798157000"></script>
+<script src="src/game.js?v=1798157000"></script>
 </body>
 </html>

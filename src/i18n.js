@@ -113,7 +113,7 @@ const I18N = (() => {
     'Без аптечек': 'No Medkits', 'Аптечки не выпадают': 'No medkits drop', 'Оружие бьёт чаще': 'Your weapons attack faster',
     'Цель: положить как можно больше мутантов': 'Goal: take down as many mutants as you can',
     'Таблица': 'Ranks', 'Таблица дня': 'Daily ranks', 'Твой ник в таблице': 'Your name on the board', 'Сохранить': 'Save', 'Загружаю…': 'Loading…',
-    'Ник сохранён. Сыграй забег дня, и твой результат появится здесь': 'Name saved. Play the daily run and your score will show up here', 'Впиши ник и сыграй забег дня, чтобы попасть в таблицу': 'Enter a name and play the daily run to get on the board', 'Впиши ник, и твой результат появится в таблице': 'Enter a name and your score will appear on the board', 'Этот ник не подходит, придумай другой': 'That name won’t do, pick another',
+    'Звание': 'Title', 'Без звания': 'No title', 'Как получить другие звания': 'How to earn more titles', 'Старый рекорд в таблицу не засчитан. Сыграй ещё забег при связи': 'Your old record can’t be ranked. Play another run while online', 'Чистильщик': 'Cleaner', 'Кузнец': 'Smith', 'Мясорубка': 'Meat Grinder', 'Гроза Циклопа': 'Cyclops Bane', 'Болотный волк': 'Swamp Wolf', 'Мастер цеха': 'Foreman', 'Легенда пустошей': 'Wasteland Legend', 'Положить 1000 мутантов за все забеги': 'Take down 1000 mutants across all runs', 'Собрать суперорудие': 'Build a super weapon', 'Положить 500 мутантов за один забег': 'Take down 500 mutants in one run', 'Победить босса Ржавого пригорода': 'Beat the Rusty Suburb boss', 'Победить босса Кислотных топей': 'Beat the Acid Swamp boss', 'Победить босса Мёртвого завода': 'Beat the Dead Factory boss', 'Победить босса Тёмной подземки': 'Beat the Dark Subway boss', 'Ник сохранён. Сыграй забег дня, и твой результат появится здесь': 'Name saved. Play the daily run and your score will show up here', 'Впиши ник и сыграй забег дня, чтобы попасть в таблицу': 'Enter a name and play the daily run to get on the board', 'Впиши ник, и твой результат появится в таблице': 'Enter a name and your score will appear on the board', 'Этот ник не подходит, придумай другой': 'That name won’t do, pick another',
     'Таблица не отвечает. Твой рекорд сохранён, отправим позже': 'The board is not responding. Your best is saved and will be sent later', 'Ник: от 2 до 16 букв и цифр': 'Name: 2 to 16 letters or digits',
     'Поделиться результатом': 'Share result', 'Скопировано. Вставь в любой чат': 'Copied. Paste it into any chat',
     'Веди пальцем по экрану, чтобы ходить': 'Drag your finger to walk', 'Ходи стрелками, WASD или мышью': 'Move with arrows, WASD or the mouse',
@@ -132,6 +132,7 @@ const I18N = (() => {
   const kn = s => s.split(', ').map(x => KN[x] || x).join(', ');
   // шаблоны со вставками
   const PAT = [
+    [/^Новое звание: (.+)$/, m => `New title: ${tr(m[1])}`],
     [/^Уровень (\d+)$/, m => `Level ${m[1]}`],
     [/^Забег дня: (.+)$/, m => `Daily run: ${tr(m[1])}`],
     [/^Сегодня: (\d+)$/, m => `Today: ${m[1]}`],

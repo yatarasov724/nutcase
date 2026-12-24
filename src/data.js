@@ -160,3 +160,14 @@ const DATA = {
   threatFrom: 300, threatStep: 60, threatHp: .22, threatDmg: .18, bossRepeat: 150,
   xpNext: l => 5 + l * 4 + Math.floor(l ** 1.45),
 };
+
+// Звания: даются по статистике и открытым картам, видны в таблице рядом с ником. Чем ниже в списке, тем почётнее.
+const TITLES = [
+  { id: 'cleaner', name: 'Чистильщик', how: 'Положить 1000 мутантов за все забеги', has: (st) => (st.kills || 0) >= 1000 },
+  { id: 'smith', name: 'Кузнец', how: 'Собрать суперорудие', has: (st) => (st.evos || 0) >= 1 },
+  { id: 'butcher', name: 'Мясорубка', how: 'Положить 500 мутантов за один забег', has: (st) => (st.bestKills || 0) >= 500 },
+  { id: 'cyclops', name: 'Гроза Циклопа', how: 'Победить босса Ржавого пригорода', has: (st, un) => !!un.swamp },
+  { id: 'swamp', name: 'Болотный волк', how: 'Победить босса Кислотных топей', has: (st, un) => !!un.factory },
+  { id: 'foreman', name: 'Мастер цеха', how: 'Победить босса Мёртвого завода', has: (st, un) => !!un.metro },
+  { id: 'legend', name: 'Легенда пустошей', how: 'Победить босса Тёмной подземки', has: (st) => !!(st.wins || {}).metro },
+];

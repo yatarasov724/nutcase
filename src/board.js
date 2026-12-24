@@ -20,14 +20,32 @@ const BOARD = {
     } finally { clearTimeout(to); }
   },
 
+  // анонимная статистика забега. Тип text/plain и keepalive: запрос уходит, даже если вкладку закрывают
+  run(data) {
+    if (!this.url) return;
+    fetch(this.url + '/run', { method: 'POST', keepalive: true, body: JSON.stringify(data) }).catch(() => {});
+  },
+
   // лучший результат на карте, сохранённый на устройстве
   mine(map) { return (SAVE.data.maps || {})[map]; },
 
+  // сервер запоминает начало забега, без этого новый рекорд в таблицу не попадёт
+  begin(id) { if (this.url) fetch(this.url + '/start', { method: 'POST', keepalive: true, body: JSON.stringify({ id }) }).catch(() => {}); },
+
+  // отправляет результат; если сервер его не засчитал, просто читает таблицу и помечает это
+  async send(path, body, read, mine, keep) {
+    try { return await this.call(path, body); } catch (e) {
+      if (e.message !== 'run') throw e;
+      mine.refused = 1; keep();
+      return Object.assign(await this.call(read), { refused: true });
+    }
+  },
+
   map(map) {
-    const m = this.mine(map);
+    const m = this.mine(map), read = '/map?map=' + map + '&player=' + this.player();
     return SAVE.data.nick && m
-      ? this.call('/map', { map, player: this.player(), nick: SAVE.data.nick, hero: m.hero, kills: m.kills, time: m.time })
-      : this.call('/map?map=' + map + '&player=' + this.player());
+      ? this.send('/map', { map, player: this.player(), nick: SAVE.data.nick, title: myTitle(), hero: m.hero, kills: m.kills, time: m.time, build: m.build, run: m.run }, read, m, () => SAVE.commit({ maps: SAVE.data.maps }))
+      : this.call(read);
   },
 
   // вчерашняя таблица: кто победил и где был сам
@@ -35,9 +53,9 @@ const BOARD = {
 
   // отправляет сегодняшний рекорд (если есть ник и результат) и возвращает таблицу
   load(date) {
-    const d = SAVE.data.daily, mine = d && d.date === date && d.best > 0;
+    const d = SAVE.data.daily, mine = d && d.date === date && d.best > 0, read = '/top?date=' + date + '&player=' + this.player();
     return SAVE.data.nick && mine
-      ? this.call('/score', { date, player: this.player(), nick: SAVE.data.nick, kills: d.best, time: d.time || 0 })
-      : this.call('/top?date=' + date + '&player=' + this.player());
+      ? this.send('/score', { date, player: this.player(), nick: SAVE.data.nick, title: myTitle(), kills: d.best, time: d.time || 0, build: d.build, run: d.run }, read, d, () => SAVE.commit({ daily: d }))
+      : this.call(read);
   },
 };
