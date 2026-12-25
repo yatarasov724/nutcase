@@ -84,6 +84,11 @@ const DATA = {
     walrus:   { r: 21, hp: 90, spd: 36, dmg: 17, xp: 5, col: '#d8b48a', mods: { blunt: .5, cut: 1.3, fire: 1.4 } },
     icerat:   { r: 10, hp: 9, spd: 108, dmg: 7, xp: 1, col: '#bfe8ff', mods: { fire: 1.7, blunt: 1.3 } },
     captain:  { r: 52, hp: 3200, spd: 50, dmg: 26, xp: 80, col: '#8fc8ff', boss: true, mods: { fire: 1.4, shock: 1.2, blunt: .8 } },
+    lurker:   { r: 12, hp: 18, spd: 60, dmg: 10, xp: 1, col: '#ffe27a', mods: { fire: 1.3, blunt: 1.2 } },
+    stalker:  { r: 12, hp: 28, spd: 100, dmg: 12, xp: 2, col: '#d8a0ff', mods: { cut: 1.4, blunt: .8 } },
+    sparker:  { r: 20, hp: 100, spd: 40, dmg: 18, xp: 5, col: '#7ad8ff', mods: { shock: .2, pierce: 1.4, acid: 1.3 } },
+    hound:    { r: 11, hp: 11, spd: 118, dmg: 8, xp: 1, col: '#ffcf7a', mods: { fire: 1.5, blunt: 1.2 } },
+    dispatcher: { r: 54, hp: 3500, spd: 46, dmg: 28, xp: 90, col: '#ffe27a', boss: true, mods: { shock: .4, pierce: 1.3, acid: 1.2 } },
     cyclops:  { r: 46, hp: 3200, spd: 50, dmg: 26, xp: 80, col: '#ffcf3a', boss: true, mods: { pierce: 1.25, blunt: .8 } },
     toad:     { r: 14, hp: 22, spd: 62, dmg: 7, xp: 2, col: '#d6ff3a', ranged: true, mods: { shock: 1.6, acid: .2 } },
     leech:    { r: 10, hp: 8, spd: 105, dmg: 4, xp: 1, col: '#ff5ab0', heal: true, mods: { fire: 1.6, cut: 1.4, acid: .5 } },
@@ -120,6 +125,10 @@ const DATA = {
       tiles: ['tile_snow', 'tile_ice'], props: ['wreck', 'block', 'pallets', 'tires', 'lamp', 'pillar', 'tree'],
       base: 'frost', mid: 'docker', late: 'walrus', pack: 'icerat', elites: ['frost', 'docker', 'walrus'],
       ice: true, snow: true, hpMul: 1.5, dmgMul: 1.22, xpMul: 1.25, bossHp: 2.1, unlock: 'Победи Машиниста в Тёмной подземке' },
+    night: { name: 'Блэкаут', desc: 'Город без света. Запусти три генератора, чтобы выманить хозяина', boss: 'dispatcher', bossName: 'Диспетчер',
+      tiles: ['tile_asphalt', 'tile_concrete'], props: ['wreck', 'block', 'bench', 'tires', 'pillar', 'junk', 'wreck'],
+      base: 'lurker', mid: 'stalker', late: 'sparker', pack: 'hound', elites: ['lurker', 'stalker', 'sparker'],
+      gens: true, dark: true, hpMul: 1.65, dmgMul: 1.28, xpMul: 1.3, bossHp: 2.3, unlock: 'Победи Капитана льдов в Мёрзлом порту' },
   },
   bossName: 'Циклоп',
   zoneName: 'Ржавый пригород',
@@ -141,6 +150,29 @@ const DATA = {
     { id: 'xp',     name: 'Опыт',         desc: '+5% опыта',                     icon: 'gem1',   max: 8,  base: 90,  k: 1.5 },
     { id: 'reroll', name: 'Перевыбор',    desc: '+1 переброс карточек за забег', icon: 'gold',   max: 3,  base: 300, k: 2.2 },
     { id: 'revive', name: 'Второй шанс',  desc: 'Одно воскрешение за забег',     icon: 'p_heal', max: 2,  base: 1500, k: 2.5 },
+  ],
+
+  // мастерство героя: три ступени меняют его ульту или талант, покупаются по порядку
+  masteryCost: [1000, 2500, 5000],
+  mastery: {
+    bulldozer: [['Трещины', 'Землетряс оставляет горящие трещины'], ['Второй толчок', 'Через мгновение после удара идёт вторая волна'], ['Каменная шкура', 'Броня таланта +5 и включается при здоровье ниже 70%']],
+    acid: [['Шлейф', 'Токсичное облако движется за героем'], ['Едкий состав', 'Враги в кислоте получают +30% урона вместо +15%'], ['Взрыв облака', 'Когда облако рассеивается, оно взрывается']],
+    soyka: [['Большой рой', 'Дронов пять вместо трёх'], ['Запас заряда', 'Дроны летают 12 секунд вместо 8'], ['Смертельный выстрел', 'Первый удар по врагу бьёт втрое, а не вдвое']],
+    tesla: [['Гроза', 'Двадцать разрядов вместо двенадцати'], ['Паралич', 'Разряды оглушают на полторы секунды вместо половины'], ['Быстрая зарядка', 'Перегрузка готова на 30% раньше']],
+    baryga: [['Долгая приманка', 'Мутанты грызутся 8 секунд вместо 5'], ['Проценты', 'С одурманенных мутантов падают гайки'], ['Жирная сделка', 'Двойное улучшение в 15% случаев вместо 10%']],
+  },
+  // внешний вид: только красота, силы не добавляет
+  cosmetics: [
+    { id: 'gold',     slot: 'skin',  name: 'Золотой костюм',    cost: 8000, col: [255, 205, 80] },
+    { id: 'frost',    slot: 'skin',  name: 'Ледяной костюм',    cost: 3000, col: [140, 200, 255] },
+    { id: 'toxic',    slot: 'skin',  name: 'Ядовитый костюм',   cost: 3000, col: [150, 255, 90] },
+    { id: 'blood',    slot: 'skin',  name: 'Багровый костюм',   cost: 3000, col: [255, 90, 80] },
+    { id: 'sparks',   slot: 'trail', name: 'Огненный след',     cost: 2000, cols: ['#ffb347', '#ff6a1f', '#ffe08a'] },
+    { id: 'snow',     slot: 'trail', name: 'Снежный след',      cost: 2000, cols: ['#ffffff', '#bfe4ff'] },
+    { id: 'slime',    slot: 'trail', name: 'Кислотный след',    cost: 2000, cols: ['#9dff4a', '#d6ff3a'] },
+    { id: 'confetti', slot: 'kill',  name: 'Конфетти',          cost: 2500, cols: ['#ff5ab0', '#ffd23a', '#5fb8ff', '#7dff8a'] },
+    { id: 'bolts',    slot: 'kill',  name: 'Искры тока',        cost: 2500, cols: ['#e8f8ff', '#7ad8ff'] },
+    { id: 'coins',    slot: 'kill',  name: 'Звон монет',        cost: 2500, cols: ['#ffd23a', '#fff1a8'] },
   ],
 
   // контракты: задания между забегами, за них — гайки

@@ -100,6 +100,7 @@ const R = {
   end(p) { for (let i = p.n; i < p.list.length; i++) p.list[i].visible = false; },
 
   frames(name) {
+    name = ART.skinned(name);
     let f = this.frameTex[name]; if (f) return f;
     const sh = ART.sheets[name]; if (!sh) return null;
     const bt = PIXI.BaseTexture.from(sh.im, { mipmap: PIXI.MIPMAP_MODES.ON });
@@ -189,7 +190,7 @@ const R = {
         if (z.t > 0) { gh.lineStyle(0); gh.beginFill(z.bucket ? 0xffd23a : 0xff3a2a, .35); gh.drawEllipse(z.x, z.y, z.r * k, z.r * .65 * k); gh.endFill(); }
         gh.lineStyle(0);
       }
-      else if (z.fire) { gh.beginFill(0x9dff4a, Math.min(.45, z.t * .3)); gh.drawEllipse(z.x, z.y, z.r, z.r * .6); gh.endFill(); }
+      else if (z.fire) { gh.beginFill(z.crack ? 0xff7a1f : 0x9dff4a, Math.min(.45, z.t * .3)); gh.drawEllipse(z.x, z.y, z.r, z.r * .6); gh.endFill(); }
     }
     for (const e of E) if (e.weld && e.weld.t > 0) { const w = e.weld, a = .3 + (1 - w.t / .8) * .5; gh.lineStyle(14, 0xff7a1a, a * .35); gh.moveTo(e.x, e.y - 8); gh.lineTo(e.x + Math.cos(w.a) * 200, e.y - 8 + Math.sin(w.a) * 200); gh.lineStyle(2, 0xffd23a, a); gh.moveTo(e.x, e.y - 8); gh.lineTo(e.x + Math.cos(w.a) * 200, e.y - 8 + Math.sin(w.a) * 200); gh.lineStyle(0); }
     if (boss?.beam?.warn) { const b = boss.beam, x1 = b.x + Math.cos(b.a) * 900, y1 = b.y + Math.sin(b.a) * 900; gh.lineStyle(60, 0xffd23a, .12 + Math.abs(Math.sin(t * 20)) * .12); gh.moveTo(b.x, b.y); gh.lineTo(x1, y1); gh.lineStyle(0); }
@@ -343,7 +344,7 @@ const R = {
     for (const p of PR) if (p.k === 'flask') lights.push([p.x, p.y - p.z, 60, 'rgba(140,255,90,.5)']); else if (p.k === 'arrow') lights.push([p.x, p.y, 40, 'rgba(200,240,255,.35)']); else if (p.k === 'mine' && p.arm <= 0) lights.push([p.x, p.y - 4, 26 + Math.sin(t * 10) * 6, 'rgba(255,60,40,.55)']);
     for (const e of E) { if (e.elite) lights.push([e.x, e.y - e.r, e.r * 3.4 + Math.sin(t * 5) * 4, e.elite.col]); if (e.boss) lights.push([e.x, e.y - e.r * 2.1, 200, 'rgba(255,200,60,.5)']); }
     if (boss?.beam?.fired) for (let i = 0; i < 10; i++) lights.push([boss.beam.x + Math.cos(boss.beam.a) * i * 110, boss.beam.y + Math.sin(boss.beam.a) * i * 110, 110, 'rgba(255,220,90,.38)']);
-    for (const z of HAZ) if (z.poison) lights.push([z.x, z.y, z.r * 1.1, z.evo ? 'rgba(230,255,110,.16)' : 'rgba(120,255,90,.14)']); else if (z.fire) lights.push([z.x, z.y, 50, 'rgba(157,255,74,.35)']);
+    for (const z of HAZ) if (z.poison) lights.push([z.x, z.y, z.r * 1.1, z.evo ? 'rgba(230,255,110,.16)' : 'rgba(120,255,90,.14)']); else if (z.fire) lights.push([z.x, z.y, 50, z.crack ? 'rgba(255,140,50,.4)' : 'rgba(157,255,74,.35)']);
     for (const c of CHESTS) lights.push([c.x, c.y - 10, 150 + Math.sin(c.t * 5) * 20, 'rgba(255,210,90,.6)']);
     for (const gm of GEMS) if (DATA.pickups[gm.kind]) lights.push([gm.x, gm.y - 8, 46, DATA.pickups[gm.kind].col]);
     if (GEMS.length < 200) for (const gm of GEMS) if (gm.kind === 'xp') lights.push([gm.x, gm.y - 6, 26, 'rgba(95,245,224,.4)']);

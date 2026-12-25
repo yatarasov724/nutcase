@@ -7,9 +7,9 @@ const ART = {
   sheets: {},
   lightSprite: null,
   glowCache: {},
-  NAMES: ['bulldozer', 'acid', 'soyka', 'tesla', 'baryga', 'gul', 'rat', 'marauder', 'slime', 'cyclops', 'drone', 'fx_hammer', 'toad', 'leech', 'drowned', 'mother', 'robot', 'welder', 'bomber', 'crane', 'shade', 'lineman', 'blind', 'driver', 'frost', 'docker', 'walrus', 'icerat', 'captain', ...['bulldozer', 'acid', 'soyka', 'tesla', 'baryga'].flatMap(h => [h + '_up', h + '_down', h + '_atk'])],
+  NAMES: ['bulldozer', 'acid', 'soyka', 'tesla', 'baryga', 'gul', 'rat', 'marauder', 'slime', 'cyclops', 'drone', 'fx_hammer', 'toad', 'leech', 'drowned', 'mother', 'robot', 'welder', 'bomber', 'crane', 'shade', 'lineman', 'blind', 'driver', 'frost', 'docker', 'walrus', 'icerat', 'captain', 'lurker', 'stalker', 'sparker', 'hound', 'dispatcher', ...['bulldozer', 'acid', 'soyka', 'tesla', 'baryga'].flatMap(h => [h + '_up', h + '_down', h + '_atk'])],
   // размер кадра в игровых пикселях (= размер в рисовальщике)
-  SIZE: { shade: 80, lineman: 80, blind: 96, driver: 220, robot: 80, welder: 76, bomber: 66, crane: 230, toad: 66, leech: 56, drowned: 84, mother: 200, bulldozer: 96, acid: 84, soyka: 84, tesla: 86, baryga: 92, gul: 66, rat: 64, marauder: 76, slime: 70, cyclops: 170, drone: 46, frost: 76, docker: 84, walrus: 92, icerat: 58, captain: 210 },
+  SIZE: { shade: 80, lineman: 80, blind: 96, driver: 220, robot: 80, welder: 76, bomber: 66, crane: 230, toad: 66, leech: 56, drowned: 84, mother: 200, bulldozer: 96, acid: 84, soyka: 84, tesla: 86, baryga: 92, gul: 66, rat: 64, marauder: 76, slime: 70, lurker: 76, stalker: 70, sparker: 92, hound: 62, dispatcher: 215, cyclops: 170, drone: 46, frost: 76, docker: 84, walrus: 92, icerat: 58, captain: 210 },
 
   init() {
     const [c, x] = U.canvas(256, 256);
@@ -19,7 +19,7 @@ const ART = {
     x.fillStyle = g; x.fillRect(0, 0, 256, 256);
     this.lightSprite = c;
     for (const n of this.NAMES) this.loadSheet(n);
-    for (const k of ['tile_asphalt', 'tile_dirt', 'tile_mud', 'tile_water', 'tile_concrete', 'tile_plate', 'tile_metro', 'tile_snow', 'tile_ice', 'prop_xbarrel', 'prop_train', ...this.PROPS.map(p => 'prop_' + p)]) {
+    for (const k of ['tile_asphalt', 'tile_dirt', 'tile_mud', 'tile_water', 'tile_concrete', 'tile_plate', 'tile_metro', 'tile_snow', 'tile_ice', 'prop_xbarrel', 'prop_train', 'prop_generator', ...this.PROPS.map(p => 'prop_' + p)]) {
       const im = LOAD.track(new Image());
       im.onload = () => { this.img[k] = im; if (k.startsWith('tile')) { this.chunks.clear(); this.ver++; } };
       im.src = 'assets/sprites/' + k + '.png';
@@ -59,7 +59,7 @@ const ART = {
   ice(x, y) { return this.map === 'port' && this.noise(x / 340 + 9, y / 340 + 4) > .54; },
   extra: [],  // то, что ставит сама игра: горящие бочки в порту
   water(x, y) { return this.map === 'swamp' && this.noise(x / 340 + 9, y / 340 + 4) > .52; },
-  PROPW: { slamp: 26, bench: 92, turnstile: 70, pillar: 44, junk: 96, lathe: 120, pipes: 100, cabinet: 58, pallets: 96, tree: 92, pipe: 66, sunkcar: 120, reeds: 46, wbarrel: 64, logshroom: 74, sign: 40, barrel: 34, radbarrel: 38, crystal: 58, wreck: 132, lamp: 54, tires: 42, block: 52 },
+  PROPW: { generator: 116, slamp: 26, bench: 92, turnstile: 70, pillar: 44, junk: 96, lathe: 120, pipes: 100, cabinet: 58, pallets: 96, tree: 92, pipe: 66, sunkcar: 120, reeds: 46, wbarrel: 64, logshroom: 74, sign: 40, barrel: 34, radbarrel: 38, crystal: 58, wreck: 132, lamp: 54, tires: 42, block: 52 },
 
   loadSheet(n) {
     const im = LOAD.track(new Image());
@@ -74,8 +74,31 @@ const ART = {
     im.src = 'assets/sprites/' + n + '.png';
   },
 
+  skin: null,
+  // имя листа с учётом купленного костюма; перекрашенный лист делается один раз
+  skinned(name) {
+    const k = this.skin;
+    if (!k || !DATA.heroes[name.split('_')[0]]) return name;
+    const key = name + '~' + k.id, src = this.sheets[name];
+    if (this.sheets[key] || !src) return this.sheets[key] ? key : name;
+    const w = src.im.naturalWidth || src.im.width, [c, x] = U.canvas(w, src.fh);
+    x.drawImage(src.im, 0, 0);
+    const img = x.getImageData(0, 0, w, src.fh), p = img.data;
+    for (let i = 0; i < p.length; i += 4) {
+      if (!p[i + 3]) continue;
+      const l = (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11) / 255 * 1.5;
+      for (let j = 0; j < 3; j++) p[i + j] = p[i + j] * .3 + Math.min(255, k.col[j] * l) * .7;
+    }
+    x.putImageData(img, 0, 0);
+    const sh = { im: c, fw: src.fw, fh: src.fh, _f: null };
+    Object.defineProperty(sh, 'flash', { get() { if (!this._f) { const [o, ox] = U.canvas(w, src.fh); ox.drawImage(c, 0, 0); ox.globalCompositeOperation = 'source-atop'; ox.fillStyle = '#fff'; ox.fillRect(0, 0, w, src.fh); this._f = o; } return this._f; } });
+    this.sheets[key] = sh;
+    return key;
+  },
+
   // кадр листа: ступни в точке (sx, sy), размер S игровых пикселей
   frame(x, name, f, sx, sy, S, flip = 1, flash = false, sqx = 1, sqy = 1) {
+    name = this.skinned(name);
     const sh = this.sheets[name];
     if (!sh) { x.fillStyle = '#888'; x.beginPath(); x.arc(sx, sy - S * .3, S * .2, 0, 7); x.fill(); return; }
     x.save(); x.translate(sx, sy); x.scale(flip * sqx, sqy);
@@ -105,7 +128,7 @@ const ART = {
     const key = cx + ',' + cy;
     let pr = this.propCache.get(key);
     if (pr) return pr;
-    const S = this.CHUNK, r = U.seeded(U.hash(cx, cy) + 913 + (this.map === 'swamp' ? 77 : this.map === 'factory' ? 151 : this.map === 'metro' ? 233 : this.map === 'port' ? 311 : 0)), wx = cx * S, wy = cy * S;
+    const S = this.CHUNK, r = U.seeded(U.hash(cx, cy) + 913 + (this.map === 'swamp' ? 77 : this.map === 'factory' ? 151 : this.map === 'metro' ? 233 : this.map === 'port' ? 311 : this.map === 'night' ? 401 : 0)), wx = cx * S, wy = cy * S;
     pr = [];
     const add = (type, n) => { for (let i = 0; i < n; i++) pr.push({ type, x: wx + 40 + r() * (S - 80), y: wy + 40 + r() * (S - 80), s: r() }); };
     if (cx || cy) {
@@ -125,7 +148,7 @@ const ART = {
   },
 
   // крупные предметы твёрдые: овал у основания [полуширина, полувысота]; трава и грибы проходимы
-  SOLID: { wreck: [56, 20], sunkcar: [48, 18], lathe: [50, 18], pipes: [42, 16], pallets: [40, 18], junk: [40, 16], bench: [40, 12], logshroom: [32, 13], turnstile: [28, 14], wbarrel: [26, 13], crystal: [24, 13], pipe: [24, 14], block: [22, 12], cabinet: [22, 12], tires: [18, 11], pillar: [16, 11], radbarrel: [15, 10], barrel: [14, 9], tree: [12, 8], lamp: [8, 6], slamp: [8, 6], sign: [7, 5] },
+  SOLID: { generator: [50, 18], wreck: [56, 20], sunkcar: [48, 18], lathe: [50, 18], pipes: [42, 16], pallets: [40, 18], junk: [40, 16], bench: [40, 12], logshroom: [32, 13], turnstile: [28, 14], wbarrel: [26, 13], crystal: [24, 13], pipe: [24, 14], block: [22, 12], cabinet: [22, 12], tires: [18, 11], pillar: [16, 11], radbarrel: [15, 10], barrel: [14, 9], tree: [12, 8], lamp: [8, 6], slamp: [8, 6], sign: [7, 5] },
   // выталкивает круг радиуса r из предметов; возвращает предмет, в который упёрлись
   collide(o, r) {
     const S = this.CHUNK, m = 80; let hit = null;

@@ -7,7 +7,7 @@ const SAVE = {
   KEY: 'rzhav_save_v1', BAK: 'rzhav_save_v1_bak',
   data: null, db: null, ref: null, cloudReady: false, cloudState: 'local', timer: 0, onChange: null,
 
-  blank() { return { v: 1, nuts: 0, spent: 0, earned: 0, meta: {}, unlock: { suburb: true }, best: 0, hero: 'bulldozer', map: 'suburb', gfx: 1, snd: 1, mus: 1, daily: null, nick: '', pid: '', tut: 0, title: '', maps: {}, stats: {}, contracts: null, wunl: {}, updated: 0 }; },
+  blank() { return { v: 1, nuts: 0, spent: 0, earned: 0, meta: {}, unlock: { suburb: true }, best: 0, hero: 'bulldozer', map: 'suburb', gfx: 1, snd: 1, mus: 1, daily: null, nick: '', pid: '', tut: 0, title: '', maps: {}, stats: {}, contracts: null, wunl: {}, mastery: {}, cos: { own: {}, on: {} }, updated: 0 }; },
 
   valid(d) { return d && typeof d === 'object' && d.v === 1 && Number.isFinite(d.nuts) && d.meta && typeof d.meta === 'object'; },
 
@@ -40,6 +40,8 @@ const SAVE = {
     const m = { ...this.blank(), ...nw };
     m.meta = { ...ol.meta }; for (const k in nw.meta) m.meta[k] = Math.max(nw.meta[k] || 0, ol.meta[k] || 0);
     m.wunl = { ...(ol.wunl || {}), ...(nw.wunl || {}) };
+    m.mastery = this.maxMerge(ol.mastery || {}, nw.mastery || {});
+    m.cos = { own: { ...((ol.cos || {}).own || {}), ...((nw.cos || {}).own || {}) }, on: (nw.cos || {}).on || (ol.cos || {}).on || {} };
     m.unlock = { ...ol.unlock, ...nw.unlock }; for (const k in ol.unlock) if (ol.unlock[k]) m.unlock[k] = true;
     m.best = Math.max(nw.best || 0, ol.best || 0);
     // зачёт по картам: по каждой берём лучшее
