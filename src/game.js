@@ -1907,15 +1907,28 @@ function masteryHTML() {
       (i < have ? '<em>Куплено</em>' : i === have ? buyBtn(`data-ms="${id}"`, DATA.masteryCost[i]) : '<em>После предыдущей</em>') + '</div>').join('') + '</div></section>';
   }).join('');
 }
+// кого и в чём сейчас разглядываем; это только примерка, сохраняется по кнопке
+let lookHero = null, lookAlt = false;
+const skinOf = h => DATA.cosmetics.find(c => c.hero === h);
+const wears = h => COS().on['skin_' + h] === skinOf(h).id;
+function pickLook(h) { lookHero = h; lookAlt = wears(h); }
 function cosmeticsHTML() {
   const { own, on } = COS();
-  const card = c => `<div class="ccard${on[c.slot] === c.id ? ' worn' : ''}">` + (c.hero ? `<img class="cport" src="assets/portraits/${c.hero}_${c.id}.jpg" alt="">` : '') + `<canvas data-prev="${c.id}"></canvas><b>${c.name}</b>` +
-    (c.hero ? `<small>${DATA.heroes[c.hero].name}</small>` : '') + `<p>${c.desc}</p>` +
+  if (!lookHero) pickLook(sel);
+  const skin = skinOf(lookHero), worn = wears(lookHero);
+  const tiles = Object.keys(DATA.heroes).map(h => `<button class="lhero${h === lookHero ? ' on' : ''}" data-look="${h}"><img src="${portrait(h)}" alt=""><span>${DATA.heroes[h].name}</span></button>`).join('');
+  const sw = [[0, 'Стандартный'], [1, skin.name]].map(([v, n]) => `<button class="${!!v === lookAlt ? 'on' : ''}" data-alt="${v}">${n}</button>`).join('');
+  const act = lookAlt && !own[skin.id] ? buyBtn(`data-cos="${skin.id}"`, skin.cost).replace('>', '><span>Купить за</span>')
+    : lookAlt === worn ? '<button class="btn2" disabled>Надет</button>'
+    : `<button class="btn2 buy" data-cos="${lookAlt ? skin.id : 'std'}">${lookAlt ? 'Надеть' : 'Надеть стандартный'}</button>`;
+  const stage = `<div class="look"><div class="lrow">${tiles}</div><div class="lsw">${sw}</div>` +
+    `<div class="lstage"><img src="assets/portraits/${lookHero}${lookAlt ? '_' + skin.id : ''}.jpg" alt=""><canvas data-prev="look"></canvas></div>` +
+    `<p>${lookAlt ? skin.desc : 'Обычный вид героя'}</p>${act}</div>`;
+  const card = c => `<div class="ccard${on[c.slot] === c.id ? ' worn' : ''}"><canvas data-prev="${c.id}"></canvas><b>${c.name}</b><p>${c.desc}</p>` +
     (!own[c.id] ? buyBtn(`data-cos="${c.id}"`, c.cost) : `<button class="btn2 buy" data-cos="${c.id}">${on[c.slot] === c.id ? 'Снять' : 'Надеть'}</button>`) + '</div>';
   const group = (title, list) => `<div class="shead"><span>${title}</span></div><div class="cgrid">${list.map(card).join('')}</div>`;
-  const skins = DATA.cosmetics.filter(c => c.hero).sort((a, b) => (b.hero === sel) - (a.hero === sel));
   return '<p class="hint">Только красота: урон и здоровье не меняются. Костюм меняет героя в забеге и его портрет</p>' +
-    group('Костюмы героев', skins) + group('След при беге', DATA.cosmetics.filter(c => c.slot === 'trail')) + group('Эффект убийства', DATA.cosmetics.filter(c => c.slot === 'kill'));
+    stage + group('След при беге', DATA.cosmetics.filter(c => c.slot === 'trail')) + group('Эффект убийства', DATA.cosmetics.filter(c => c.slot === 'kill'));
 }
 // живые превью: что именно изменится на выбранном сейчас герое
 let prevRaf = 0;
@@ -1923,30 +1936,30 @@ const prevParts = new Map();
 function drawPreviews(now) {
   prevRaf = 0;
   if (shopTab !== 'cs' || !$('shop').classList.contains('on')) { prevParts.clear(); return; }
-  const t = now / 1000, keep = DATA.cosmetics.find(q => q.id === COS().on['skin_' + sel] && q.hero === sel) || null;
+  const t = now / 1000, h = lookHero || sel, keep = wears(h) ? skinOf(h) : null;
   for (const cv of $('shopList').querySelectorAll('canvas[data-prev]')) {
     const box = cv.getBoundingClientRect();
     if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
     const w = Math.round(box.width), ht = Math.round(box.height), dpr = Math.min(2, devicePixelRatio || 1);
     if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = ht * dpr; }
-    const x = cv.getContext('2d'), c = DATA.cosmetics.find(q => q.id === cv.dataset.prev), S = ART.SIZE[sel] * .95, f = (t * 7 | 0) % 4, floor = ht - 10;
+    const x = cv.getContext('2d'), f = (t * 7 | 0) % 4, floor = ht - 10;
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, ht);
+    if (cv.dataset.prev === 'look') {
+      // примерка: по очереди вбок, на нас, от нас, удар
+      const view = ['', '_down', '_up', '_atk'][(t / 2 | 0) % 4];
+      ART.skin = lookAlt ? skinOf(h) : null;
+      ART.frame(x, h + view, view === '_atk' ? (t * 5 | 0) % 4 : f, w / 2, ht * .74, Math.min(ART.SIZE[h] * 2.6, ht * .8, w * .98));
+      continue;
+    }
+    const c = DATA.cosmetics.find(q => q.id === cv.dataset.prev), S = ART.SIZE[h] * .95;
     const st = prevParts.get(c.id) || { p: [], last: t, acc: 0 }; prevParts.set(c.id, st);
     const dt = Math.min(.05, t - st.last); st.last = t;
     const spray = (px, py, n, up, side) => { for (let i = 0; i < n; i++) st.p.push({ x: px + U.rand(-5, 5), y: py, vx: U.rand(-side, side), vy: -U.rand(up * .3, up), life: U.rand(.5, .9), age: 0, col: U.pick(c.cols) }); };
-    if (c.hero) {
-      // слева обычный герой, справа в костюме; по очереди: вбок, на нас, от нас, удар
-      const view = ['', '_down', '_up', '_atk'][(t / 2 | 0) % 4], name = c.hero + view, hs = ART.SIZE[c.hero] * .95;
-      const fr = view === '_atk' ? (t * 5 | 0) % 4 : f;
-      ART.skin = null; ART.frame(x, name, fr, w * .27, floor - 8, hs);
-      ART.skin = c; ART.frame(x, name, fr, w * .73, floor - 8, hs);
-      x.fillStyle = '#8d8676'; x.font = "700 12px 'PT Sans',sans-serif"; x.textAlign = 'center'; x.fillText('→', w / 2, ht / 2);
-      x.font = "10px 'PT Sans',sans-serif"; x.fillText(I18N.tr('обычный'), w * .27, ht - 3); x.fillText(I18N.tr('в костюме'), w * .73, ht - 3);
-    } else if (c.slot === 'trail') {
+    if (c.slot === 'trail') {
       ART.skin = keep;
       st.acc += dt * 30; while (st.acc >= 1) { st.acc--; spray(w * .58, floor - 2, 1, 34, 8); }
       for (const p of st.p) p.vx -= 160 * dt;  // герой бежит вправо, след уезжает назад
-      ART.frame(x, sel, f, w * .66, floor, S);
+      ART.frame(x, h, f, w * .66, floor, S);
     } else {
       ART.skin = keep;
       const cycle = (t % 1.6) / 1.6;
@@ -1975,6 +1988,11 @@ function renderShop() {
   }).join('');
 }
 $('shopList').addEventListener('click', e => {
+  const look = e.target.closest('[data-look], [data-alt]');
+  if (look) {
+    if (look.dataset.look) pickLook(look.dataset.look); else lookAlt = look.dataset.alt === '1';
+    SFX.ui(); renderShop(); return;
+  }
   const b = e.target.closest('.buy'); if (!b) return;
   const poor = () => { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); };
   const pay = (c, patch) => { NUTS -= c; SAVE.commit({ nuts: NUTS, spent: (SAVE.data.spent || 0) + c, ...patch }); SFX.init(); SFX.ui(); };
@@ -1983,6 +2001,10 @@ $('shopList').addEventListener('click', e => {
     if (c === undefined) return;
     if (NUTS < c) return poor();
     pay(c, { mastery: { ...(SAVE.data.mastery || {}), [id]: rank(id) + 1 } }); renderShop(); return;
+  }
+  if (b.dataset.cos === 'std') {
+    SAVE.commit({ cos: { own: { ...COS().own }, on: { ...COS().on, ['skin_' + lookHero]: '' } } }); SFX.ui();
+    applyStyle(); refreshPortraits(); renderShop(); return;
   }
   if (b.dataset.cos) {
     const it = DATA.cosmetics.find(x => x.id === b.dataset.cos), own = { ...COS().own }, on = { ...COS().on };
@@ -1998,7 +2020,7 @@ $('shopList').addEventListener('click', e => {
 $('shopTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; shopTab = b.dataset.t; SFX.ui(); renderShop(); };
 refundOld();
 applyStyle();
-$('shopBtn').onclick = () => { hide('menu'); renderShop(); show('shop'); };
+$('shopBtn').onclick = () => { hide('menu'); lookHero = null; renderShop(); show('shop'); };
 $('shopBack').onclick = () => { hide('shop'); show('menu'); updNuts(); };
 $('shopReset').onclick = () => {
   let back = 0; for (const m of DATA.meta) for (let i = 0; i < ML(m.id); i++) back += COST(m, i);
