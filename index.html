@@ -346,9 +346,9 @@ body:not(.st-play):not(.st-up):not(.st-chest):not(.st-pause) #hud,body:not(.st-p
 .lrow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.lrow button,.lsw button{cursor:pointer;background:#2b2b27;color:var(--paper);border:2px solid var(--ink);padding:0;font:12px 'Russo One',sans-serif}
 .lrow img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 12%}.lrow span{display:block;padding:3px 0;overflow:hidden;white-space:nowrap;letter-spacing:-.02em}
 @media (max-width:430px){.lrow span{font-size:10px}}.lrow .on{border-color:#e2b42a;box-shadow:0 0 0 2px #e2b42a}
-.lsw{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lsw button{min-height:40px;padding:4px 6px;font-size:13px}.lsw .on{background:#e2b42a;color:var(--ink)}
-.lstage{display:grid;grid-template-columns:1fr 1fr;gap:6px;height:clamp(210px,36vh,340px)}.lstage img,.lstage canvas{width:100%;height:100%;min-height:0;display:block;background:#2b2b27}.lstage img{object-fit:cover;object-position:50% 12%}
-.look p{font-size:13px;color:#4e4537;min-height:2.5em}.look>.btn2{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px}.look>.btn2 img{width:20px;height:20px}.look>.btn2:disabled{opacity:.55;cursor:default}
+.lsw{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lsw button{height:48px;padding:2px 6px;font-size:13px;line-height:1.15}.lsw .on{background:#e2b42a;color:var(--ink)}
+.lstage{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;max-width:560px;margin:0 auto}.lstage img,.lstage canvas{width:100%;aspect-ratio:3/4;height:auto;min-width:0;display:block;background:#2b2b27}.lstage img{object-fit:cover;object-position:50% 0}
+.look p{font-size:13px;line-height:1.3;color:#4e4537;min-height:2.6em}.look>.btn2{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px}.look>.btn2 img{width:20px;height:20px}.look>.btn2:disabled{opacity:.55;cursor:default}
 #shopList.grouped{grid-template-columns:minmax(0,1fr)}.mhero{display:grid;gap:8px}.mrow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 @media (min-width:760px){.mrow{grid-template-columns:repeat(3,minmax(0,1fr))}.mrow .shopRow.plain{grid-template-columns:minmax(0,1fr);align-content:space-between;justify-items:start}}
 .shopRow.plain{grid-template-columns:1fr auto}.shopRow.off{opacity:.55}
@@ -698,15 +698,15 @@ setTimeout(function () {
 </script>
 <script src="vendor/pixi.min.js"></script>
 <script src="vendor/pixi-filters.js"></script>
-<script src="src/util.js?v=1798370000"></script>
-<script src="src/save.js?v=1798370000"></script>
-<script src="src/data.js?v=1798370000"></script>
-<script src="src/i18n.js?v=1798370000"></script>
-<script src="src/art.js?v=1798370000"></script>
-<script src="src/music.js?v=1798370000"></script>
-<script src="src/board.js?v=1798370000"></script>
-<script src="src/fx.js?v=1798370000"></script>
-<script src="src/render.js?v=1798370000"></script>
-<script src="src/game.js?v=1798370000"></script>
+<script src="src/util.js?v=1798380000"></script>
+<script src="src/save.js?v=1798380000"></script>
+<script src="src/data.js?v=1798380000"></script>
+<script src="src/i18n.js?v=1798380000"></script>
+<script src="src/art.js?v=1798380000"></script>
+<script src="src/music.js?v=1798380000"></script>
+<script src="src/board.js?v=1798380000"></script>
+<script src="src/fx.js?v=1798380000"></script>
+<script src="src/render.js?v=1798380000"></script>
+<script src="src/game.js?v=1798380000"></script>
 </body>
 </html>

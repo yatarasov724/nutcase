@@ -1915,6 +1915,8 @@ function pickLook(h) { lookHero = h; lookAlt = wears(h); }
 function cosmeticsHTML() {
   const { own, on } = COS();
   if (!lookHero) pickLook(sel);
+  for (const c of DATA.cosmetics.filter(q => q.hero)) { ART.skin = c; ART.skinned(c.hero); new Image().src = `assets/portraits/${c.hero}_${c.id}.jpg`; }
+  applyStyle();
   const skin = skinOf(lookHero), worn = wears(lookHero);
   const tiles = Object.keys(DATA.heroes).map(h => `<button class="lhero${h === lookHero ? ' on' : ''}" data-look="${h}"><img src="${portrait(h)}" alt=""><span>${DATA.heroes[h].name}</span></button>`).join('');
   const sw = [[0, 'Стандартный'], [1, skin.name]].map(([v, n]) => `<button class="${!!v === lookAlt ? 'on' : ''}" data-alt="${v}">${n}</button>`).join('');
@@ -1929,6 +1931,22 @@ function cosmeticsHTML() {
   const group = (title, list) => `<div class="shead"><span>${title}</span></div><div class="cgrid">${list.map(card).join('')}</div>`;
   return '<p class="hint">Только красота: урон и здоровье не меняются. Костюм меняет героя в забеге и его портрет</p>' +
     stage + group('След при беге', DATA.cosmetics.filter(c => c.slot === 'trail')) + group('Эффект убийства', DATA.cosmetics.filter(c => c.slot === 'kill'));
+}
+// кадр ходьбы, выровненный по самой фигуре, а не по краям листа: у разных героев и костюмов поля разные
+function walker(x, sh, f, cx, floor, height) {
+  if (!sh.fit) {
+    const [, c] = U.canvas(sh.im.naturalWidth, sh.fh); c.drawImage(sh.im, 0, 0);
+    const fr = [0, 1, 2, 3].map(i => {
+      const d = c.getImageData(i * sh.fw, 0, sh.fw, sh.fh).data; let top = sh.fh, bot = 0;
+      for (let y = 0; y < sh.fh; y++) for (let px = 0; px < sh.fw; px++) if (d[(y * sh.fw + px) * 4 + 3] > 60) { if (y < top) top = y; bot = y; }
+      let sum = 0, n = 0; // середина туловища
+      for (let y = Math.round(top + (bot - top) * .35); y < top + (bot - top) * .65; y++) for (let px = 0; px < sh.fw; px++) if (d[(y * sh.fw + px) * 4 + 3] > 60) { sum += px; n++; }
+      return { h: bot - top + 1, bot, mid: n ? sum / n : sh.fw / 2 };
+    });
+    sh.fit = { fr, h: fr.map(q => q.h).sort((a, b) => a - b)[2], bot: Math.max(...fr.map(q => q.bot)) };
+  }
+  const q = sh.fit.fr[f % 4], k = height / sh.fit.h;
+  x.drawImage(sh.im, sh.fw * (f % 4), 0, sh.fw, sh.fh, cx - q.mid * k, floor - sh.fit.bot * k, sh.fw * k, sh.fh * k);
 }
 // живые превью: что именно изменится на выбранном сейчас герое
 let prevRaf = 0;
@@ -1945,10 +1963,10 @@ function drawPreviews(now) {
     const x = cv.getContext('2d'), f = (t * 7 | 0) % 4, floor = ht - 10;
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, ht);
     if (cv.dataset.prev === 'look') {
-      // примерка: по очереди вбок, на нас, от нас, удар
-      const view = ['', '_down', '_up', '_atk'][(t / 2 | 0) % 4];
+      // примерка: все идут одинаково — боком, один рост, ноги на одной линии
       ART.skin = lookAlt ? skinOf(h) : null;
-      ART.frame(x, h + view, view === '_atk' ? (t * 5 | 0) % 4 : f, w / 2, ht * .74, Math.min(ART.SIZE[h] * 2.6, ht * .8, w * .98));
+      const name = ART.skinned(h), sh = ART.sheets[name];
+      if (sh && (!lookAlt || name !== h)) walker(x, sh, f, w / 2, ht * .86, Math.min(ht * .66, w * .9));
       continue;
     }
     const c = DATA.cosmetics.find(q => q.id === cv.dataset.prev), S = ART.SIZE[h] * .95;
