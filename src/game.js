@@ -57,6 +57,13 @@ function mapHint(id) {
   return (good.length ? 'боятся: ' + good.join(', ') : '') + (bad.length ? (good.length ? ' · ' : '') + 'плевать на: ' + bad.join(', ') : '');
 }
 let threat = 0, bossN = 0, bossNext = 0;
+// сложность забега: выбранная, но не выше открытой на этой карте; забег дня всегда обычный
+const openLv = id => Math.min(2, Math.max(((SAVE.data.stats || {}).hard || {})[id] || 0, ((SAVE.data.stats || {}).wins || {})[id] ? 1 : 0));
+const curLv = () => DAILY ? 0 : Math.min(SAVE.data.diff || 0, openLv(mapSel));
+const LV = () => DATA.levels[curLv()];
+const ramp = v => 1 + (v - 1) * Math.min(1, Math.max(0, (T - 60) / 120));
+// рекорды на разных сложностях — разные зачёты
+const mapKey = (id, lv) => lv ? id + '@' + lv : id;
 const THR = () => T > DATA.threatFrom ? (T - DATA.threatFrom) / DATA.threatStep : 0;
 let T, kills, gold, spawnT, packT, eliteT, bossSpawned, combo, comboT, pendingLv;
 // ---------- мастерская ----------
@@ -113,15 +120,15 @@ function nearest(x, y, maxR = 520) {
 
 // ---------- враги ----------
 function spawnEnemy(type, opt = {}) {
-  const d = DATA.enemies[type], th = THR(), s = (1 + T / 75) * (1 + th * DATA.threatHp) * (MAP().hpMul || 1);
+  const d = DATA.enemies[type], th = THR(), s = (1 + T / 75) * (1 + th * DATA.threatHp) * (MAP().hpMul || 1) * ramp(LV().hp);
   let x = opt.x, y = opt.y;
   let rise = 0;
   if (x === undefined && d.emerge && !opt.elite && Math.random() < .5) { const a = Math.random() * 6.283, R0 = U.rand(150, 260); x = hero.x + Math.cos(a) * R0; y = hero.y + Math.sin(a) * R0; rise = .9; FX.burst(x, y, 12, { c: ['#5a7a3a', '#9dff4a', '#3a4a2a'], max: 140, up: 160, s: 3, life: .6 }); }
   if (x === undefined) { const a = opt.a ?? Math.random() * 6.283, R = Math.hypot(W, H) / 2 + 60 + Math.random() * 60; x = hero.x + Math.cos(a) * R; y = hero.y + Math.sin(a) * R; }
   const e = { type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: d.r, hp: d.hp * s, mh: d.hp * s, spd: d.spd * (1 + T / 900) * U.rand(.92, 1.08) * (rule('frenzy') ? 1.25 : 1), dmg: d.dmg,
     xp: d.xp * (1 + th * .1) * (MAP().xpMul || 1), col: d.col, ph: Math.random() * 4, fl: 0, sq: 1, scale: 1, stun: 0, rc: 0, sc: 0, bc: 0, dead: false };
-  e.dmg *= (1 + th * DATA.threatDmg) * (MAP().dmgMul || 1);
-  const bhp = d.hp * (1 + bossN * .8) * (MAP().bossHp || 1);
+  e.dmg *= (1 + th * DATA.threatDmg) * (MAP().dmgMul || 1) * ramp(LV().dmg);
+  const bhp = d.hp * (1 + bossN * .8) * (MAP().bossHp || 1) * LV().boss;
   if (d.boss) Object.assign(e, { hp: bhp, mh: bhp, dmg: e.dmg, boss: true, beamT: 3, phase: 1, summonT: 6, beam: null });
   if (opt.elite) {
     const pk = U.pick(DATA.elitePerks);
@@ -577,10 +584,11 @@ function heroDown() {
 // ---------- спавн ----------
 // порт: холод копится, греют только горящие бочки, а они догорают
 const WARM = 115, FUEL = 11, FREEZE = 30;
+let trapSaid = false;
 let FIRES = [], cold = 0, fireT = 0, frostT = 0, snuffT = 8, coldSaid = false;
 const warmAt = (f, x, y) => Math.hypot(x - f.x, (y - f.y) / .72) < WARM;
 function addFire(x, y) { const f = { type: 'barrel', x, y, s: Math.random(), fuel: FUEL }; ART.collide(f, 22); FIRES.push(f); }
-function resetIce() { FIRES = []; ART.extra = FIRES; cold = 0; fireT = 0; frostT = 0; snuffT = 8; coldSaid = false; if (MAP().ice) addFire(96, -40); }
+function resetIce() { trapSaid = false; FIRES = []; ART.extra = FIRES; cold = 0; fireT = 0; frostT = 0; snuffT = 8; coldSaid = false; if (MAP().ice) addFire(96, -40); }
 function iceUpdate(dt) {
   if (!MAP().ice) return;
   const h = hero;
@@ -760,7 +768,7 @@ function spawnUpdate(dt) {
   if (spawnT <= 0 && E.length < 320) {
     const th = THR();
     spawnT = Math.max(th ? .12 : .16, 1.05 - T / 140) / mul;
-    const n = 1 + Math.floor(T / 50) + Math.floor(th * 1.5);
+    const n = Math.round((1 + Math.floor(T / 50) + Math.floor(th * 1.5)) * ramp(LV().spawn));
     for (let i = 0; i < n; i++) {
       const r = Math.random();
       const M = MAP(); spawnEnemy(T > 120 && r < .12 ? M.late : T > 55 && r < .4 ? M.mid : M.base);
@@ -809,7 +817,7 @@ function applyChoice(c) {
   if (c.rar && !c.dbl) { banner(c.rar.name + ' карточка: +' + c.rar.lv + ' уровня'); FX.ring(hero.x, hero.y, 10, 160, c.rar.id === 'leg' ? '#ffd23a' : '#7ad8ff', .6, 8); }
   else if (c.kind === 'gold') gold += 25;
   else if (c.kind === 'heal') hero.hp = hero.max;
-  if (hero.gift === 'luck' && !c.dbl && (c.kind === 'w' || c.kind === 'p') && Math.random() < .15) {
+  if (hero.gift === 'luck' && !c.dbl && (c.kind === 'w' || c.kind === 'p') && Math.random() < .1) {
     const lv = c.kind === 'w' ? W8[c.k].lvl : PS[c.k], mx = (c.kind === 'w' ? DATA.weapons : DATA.passives)[c.k].max;
     if (lv < mx) { applyChoice({ ...c, dbl: true, l: lv }); banner('Выгодная сделка: вдвойне'); }
   }
@@ -1015,7 +1023,7 @@ function update(dt) {
     }
     if (dd.trapper) {  // обходчик: ставит капканы на пути
       e.trT = (e.trT ?? U.rand(2, 4)) - dt;
-      if (e.trT <= 0 && l < 420) { e.trT = U.rand(4.5, 6.5); HAZ.push({ trap: true, x: e.x + dx / l * 40, y: e.y + dy / l * 40, r: 16, t: 14 }); }
+      if (e.trT <= 0 && l < 420) { e.trT = U.rand(4.5, 6.5); HAZ.push({ trap: true, x: e.x + dx / l * 40, y: e.y + dy / l * 40, r: 16, t: 14 }); if (!trapSaid) { trapSaid = true; banner('Обходчики ставят капканы. Не наступай'); } }
     }
     if (dd.blind && !(h.moving || l < 70)) {  // слепой: слышит только шаги
       e.ph += dt * 2; e.x += Math.sin(T * 1.3 + e.ph) * 20 * dt; e.y += Math.cos(T * 1.1 + e.ph) * 20 * dt;
@@ -1118,7 +1126,7 @@ function update(dt) {
     if (d < h.r + 8) {
       g.got = true;
       if (g.kind === 'xp') { gainXp(g.v); combo++; comboT = .6; SFX.gem(combo); }
-      else if (g.kind === 'gold') { gold += rule('horde') ? 2 : 1; SFX.gem(combo + 6); }
+      else if (g.kind === 'gold') { gold += (rule('horde') ? 2 : 1) + (Math.random() < LV().gold - 1 ? 1 : 0); SFX.gem(combo + 6); }
       else pickup(g.kind);
     }
   }
@@ -1370,6 +1378,13 @@ function victory() {
   if (mapSel === 'metro' && !UNLOCK.port) { UNLOCK.port = true; unl = 'Открыта новая карта: Мёрзлый порт'; SAVE.commit({ unlock: UNLOCK }); }
   if (mapSel === 'factory' && !UNLOCK.metro) { UNLOCK.metro = true; unl = 'Открыта новая карта: Тёмная подземка'; SAVE.commit({ unlock: UNLOCK }); }
   if (mapSel === 'swamp' && !UNLOCK.factory) { UNLOCK.factory = true; unl = 'Открыта новая карта: Мёртвый завод'; SAVE.commit({ unlock: UNLOCK }); }
+  if (!DAILY) {
+    const lv = curLv(), next = Math.min(2, lv + 1), st = JSON.parse(JSON.stringify(SAVE.data.stats || {}));
+    if (next > lv && ((st.hard || {})[mapSel] || 0) < next) {
+      st.hard = { ...(st.hard || {}), [mapSel]: next }; SAVE.commit({ stats: st });
+      if (!unl) unl = 'Открыта сложность: ' + DATA.levels[next].name;
+    }
+  }
   $('winUnlock').textContent = unl; $('winUnlock').style.display = unl ? '' : 'none';
   $('winTitle').textContent = MAP().bossName + (mapSel === 'swamp' ? ' повержена' : ' повержен');
   $('winSub').textContent = mapSel === 'suburb' ? 'Пригород затих. Ненадолго.' : mapSel === 'swamp' ? 'Топи успокоились. Завод тебя заждался.' : mapSel === 'factory' ? 'Завод встал. Внизу, в подземке, что-то гудит.' : mapSel === 'port' ? 'Порт оттаял. Хотя бы на сегодня.' : 'Последний состав ушёл. Пока что.'; $('winStats').innerHTML = stats(); show('win'); }
@@ -1399,17 +1414,25 @@ function renderMaps() {
   const m = DATA.maps[mapView], open = UNLOCK[mapView], i = MAPIDS.indexOf(mapView);
   const arrow = (d, label, path) => `<button class="marr" data-d="${d}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></button>`;
   $('maps').innerHTML = arrow(-1, 'Назад', 'M15 5 8 12l7 7') +
-    `<div class="mapc${open ? ' on' : ' locked'}"><div><b>${open ? '' : '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>'}<span>${m.name}</span></b><small>${open ? `Карта ${i + 1} из ${MAPIDS.length}` : m.unlock}</small></div></div>` +
+    `<div class="mapc${open ? ' on' : ' locked'}"><div><b>${open ? '' : '<svg class="lk" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h2v12H5V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>'}<span>${m.name}</span></b><small>${open ? levelText(mapView) : m.unlock}</small></div></div>` +
     arrow(1, 'Вперёд', 'M9 5l7 7-7 7');
   $('go').disabled = !open;
   $('goSub').textContent = open ? MAP().name + ' · ' + mapHint(mapSel) : 'Эта карта пока закрыта';
+}
+function levelText(id) {
+  const max = openLv(id), lv = Math.min(SAVE.data.diff || 0, max);
+  return max ? `Сложность: ${DATA.levels[lv].name} ⇄` : 'Обычная · победа откроет «Жёсткую»';
 }
 function turnMap(d) {
   mapView = MAPIDS[(MAPIDS.indexOf(mapView) + d + MAPIDS.length) % MAPIDS.length];
   if (UNLOCK[mapView]) { mapSel = mapView; SAVE.commit({ map: mapSel }); }
   SFX.init(); SFX.ui(); renderMaps();
 }
-$('maps').addEventListener('click', e => { const b = e.target.closest('.marr'); if (b) turnMap(+b.dataset.d); });
+$('maps').addEventListener('click', e => {
+  const b = e.target.closest('.marr'); if (b) return turnMap(+b.dataset.d);
+  const max = openLv(mapSel); if (!e.target.closest('.mapc.on') || !max) return;
+  SAVE.commit({ diff: (Math.min(SAVE.data.diff || 0, max) + 1) % (max + 1) }); SFX.init(); SFX.ui(); renderMaps();
+});
 let swipeX = null;
 $('maps').addEventListener('pointerdown', e => { swipeX = e.clientX; });
 $('maps').addEventListener('pointerup', e => { if (swipeX !== null && Math.abs(e.clientX - swipeX) > 40) turnMap(e.clientX < swipeX ? 1 : -1); swipeX = null; });
@@ -1492,8 +1515,8 @@ async function share() {
   const en = I18N.lang === 'en', tr = v => I18N.tr(v);
   const who = `${tr(DATA.heroes[sel].name)}, ${tr(MAP().name)}`, daily = DAILY ? tr(DAILY.rule.name) : '';
   // ссылка идёт внутри текста: если передать её отдельно, многие приложения берут только её
-  const msg = (en ? [`Nutcase: ${kills} mutants down in ${U.fmt(T)}. Can you beat that?`, daily ? `Daily run “${daily}” · ${who}` : who]
-    : [`Nutcase: повержено мутантов — ${kills} за ${U.fmt(T)}. Побьёшь?`, daily ? `Забег дня «${daily}» · ${who}` : who]).concat(SITE).join('\n');
+  const msg = (en ? [`My Nutcase run: ${kills} mutants down in ${U.fmt(T)}. Can you beat that?`, daily ? `Daily run “${daily}” · ${who}` : who]
+    : [`Мой забег в Nutcase: повержено мутантов — ${kills} за ${U.fmt(T)}. Побьёшь?`, daily ? `Забег дня «${daily}» · ${who}` : who]).concat(SITE).join('\n');
   if (navigator.share) {
     try { await navigator.share({ text: msg }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
@@ -1507,7 +1530,7 @@ for (const b of document.querySelectorAll('.share')) b.onclick = async () => {
 };
 
 // таблица дня
-let boardFrom = 'menu', boardTab = 'day', boardMapId = 'suburb', boardReq = 0;
+let boardFrom = 'menu', boardTab = 'day', boardMapId = 'suburb', boardLv = 0, boardReq = 0;
 function fillRows(r) {
   const list = $('boardList'); list.textContent = '';
   r.top.forEach((row, i) => {
@@ -1540,7 +1563,7 @@ function fillRows(r) {
 function fillBoard(r) {
   fillRows(r);
   // без результата ник один в таблицу не попадает — говорим, что сделать
-  const day = boardTab === 'day', mine = day ? dailyBest(dailyPlan().date) : BOARD.mine(boardMapId);
+  const day = boardTab === 'day', mine = day ? dailyBest(dailyPlan().date) : BOARD.mine(mapKey(boardMapId, boardLv));
   if (r.refused) { $('boardMsg').textContent = 'Старый рекорд в таблицу не засчитан. Сыграй ещё забег при связи'; return; }
   $('boardMsg').textContent = !mine ? (day ? (SAVE.data.nick ? 'Ник сохранён. Сыграй забег дня, и твой результат появится здесь' : 'Впиши ник и сыграй забег дня, чтобы попасть в таблицу')
       : (SAVE.data.nick ? 'Сыграй на этой карте, и твой результат появится здесь' : 'Впиши ник и сыграй на этой карте, чтобы попасть в таблицу'))
@@ -1552,14 +1575,17 @@ async function showBoard() {
   $('boardMap').style.display = day ? 'none' : ''; $('boardPrev').style.display = day ? '' : 'none';
   $('boardRule').textContent = day ? p.rule.name : 'Мутанты за один обычный забег, лучший результат за всё время';
   $('boardMapName').textContent = DATA.maps[boardMapId].name;
+  $('boardLvl').style.display = day ? 'none' : '';
+  $('boardLvl').innerHTML = DATA.levels.map((l, i) => `<button data-l="${i}"${i === boardLv ? ' class="on"' : ''}>${l.name}</button>`).join('');
   $('nick').value = SAVE.data.nick || '';
   renderTitles();
   $('boardList').textContent = ''; $('boardMsg').textContent = 'Загружаю…';
   $('prevTop').textContent = $('prevMe').textContent = '';
   if (day) showYesterday();
-  try { const r = await (day ? BOARD.load(p.date) : BOARD.map(boardMapId)); if (req === boardReq) fillBoard(r); }
+  try { const r = await (day ? BOARD.load(p.date) : BOARD.map(mapKey(boardMapId, boardLv))); if (req === boardReq) fillBoard(r); }
   catch (e) { if (req === boardReq) $('boardMsg').textContent = e.message === 'nick' ? 'Этот ник не подходит, придумай другой' : 'Таблица не отвечает. Твой рекорд сохранён, отправим позже'; }
 }
+$('boardLvl').onclick = e => { const b = e.target.closest('button'); if (b) { boardLv = +b.dataset.l; SFX.ui(); showBoard(); } };
 $('titleSel').onchange = e => { SAVE.commit({ title: e.target.value }); SFX.ui(); showBoard(); };
 $('boardTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; boardTab = b.dataset.t; SFX.ui(); showBoard(); };
 $('boardMap').onclick = e => { const b = e.target.closest('.marr'); if (!b) return; boardMapId = MAPIDS[(MAPIDS.indexOf(boardMapId) + +b.dataset.d + MAPIDS.length) % MAPIDS.length]; SFX.ui(); showBoard(); };
@@ -1572,7 +1598,7 @@ async function showYesterday() {
     if (r.rank) $('prevMe').textContent = `Вчера твоё место: ${r.rank} из ${r.total}`;
   } catch (e) { /* без вчерашнего дня таблица всё равно полезна */ }
 }
-const openBoard = (from, tab) => { boardFrom = from; boardTab = tab; boardMapId = mapSel; hide(from); show('board'); showBoard(); };
+const openBoard = (from, tab) => { boardFrom = from; boardTab = tab; boardMapId = mapSel; boardLv = curLv(); hide(from); show('board'); showBoard(); };
 $('boardBtn').onclick = () => openBoard('menu', 'day'); $('overBoard').onclick = () => openBoard('over', DAILY ? 'day' : 'map');
 $('boardBack').onclick = () => { hide('board'); show(boardFrom); };
 $('nickForm').onsubmit = e => {
@@ -1664,7 +1690,7 @@ const buildNow = () => listOf(W8, w => w.lvl + (w.evo ? '*' : '')) + '|' + listO
 let runId = '', runNo = 1;
 function sendRun(ending) {
   if (!runId || !hero) return;
-  BOARD.run({ id: runId, map: mapSel, hero: sel, daily: !!DAILY, n: runNo, touch: matchMedia('(pointer: coarse)').matches,
+  BOARD.run({ id: runId, map: mapKey(mapSel, curLv()), hero: sel, daily: !!DAILY, n: runNo, touch: matchMedia('(pointer: coarse)').matches,
     time: Math.floor(T), kills, lvl: hero.lvl, ending,
     weapons: listOf(W8, w => w.lvl + (w.evo ? '*' : '')), passives: listOf(PS, l => l) });
 }
@@ -1682,11 +1708,12 @@ function recordRun() {
   if (runWon) st.wins = { ...(st.wins || {}), [mapSel]: ((st.wins || {})[mapSel] || 0) + 1 };
   SAVE.commit({ stats: st });
   for (const t of earned()) if (!had.includes(t.id)) ctMsgs.push('Новое звание: ' + t.name);
-  if (!DAILY && kills > 0 && (kills > (BOARD.mine(mapSel)?.kills || 0) || BOARD.mine(mapSel)?.refused)) {
+  const mk = mapKey(mapSel, curLv());
+  if (!DAILY && kills > 0 && (kills > (BOARD.mine(mk)?.kills || 0) || BOARD.mine(mk)?.refused)) {
     const maps = { ...(SAVE.data.maps || {}) };
-    maps[mapSel] = { kills, time: Math.floor(T), hero: sel, build: buildNow(), run: runId };
+    maps[mk] = { kills, time: Math.floor(T), hero: sel, build: buildNow(), run: runId };
     SAVE.commit({ maps });
-    if (BOARD.url && SAVE.data.nick) BOARD.map(mapSel).catch(() => {});
+    if (BOARD.url && SAVE.data.nick) BOARD.map(mk).catch(() => {});
   }
   if (DAILY && (kills >= dailyBest(DAILY.date) || SAVE.data.daily?.refused)) {
     SAVE.commit({ daily: { date: DAILY.date, best: kills, time: Math.floor(T), build: buildNow(), run: runId } });
@@ -1831,5 +1858,5 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localh
     } catch (e) { console.warn('офлайн-режим не включился', e); }
   }, 1500));
 }
-window.__G = { get ice() { return { cold, fires: FIRES, boss }; }, supply: () => { supplyT = 0; }, get SUPPLY() { return SUPPLY; }, get sel() { return sel; }, get mapSel() { return mapSel; }, get gold() { return gold; }, evoAll: () => { for (const k of ['staff','runes','sickle','bell','potion','revolver']) W8[k] = { lvl: 8, t: .2, sw: 0, evo: true }; renderSlots(); }, train: () => { trainT = 0; }, get TRAIN() { return TRAIN; }, unlock: () => { UNLOCK.swamp = true; UNLOCK.factory = true; UNLOCK.metro = true; renderMaps(); }, setMap: m => { mapSel = m; },  get HAM() { return HAM; }, drop: () => { for (const k of Object.keys(DATA.pickups)) GEMS.push({ x: hero.x + U.rand(-60, 60), y: hero.y + U.rand(-60, 60), z: 0, vz: 0, vx: 0, vy: 0, v: 1, kind: k, pull: false }); }, get S() { return S; }, start, get hero() { return hero; }, get E() { return E; }, setT: v => T = v, levelUp: () => { pendingLv++; }, map: id => { mapSel = id; }, give: (k, kind) => { if (kind === 'p') { PS[k] = 1; DATA.passives[k].apply(hero); } else W8[k] = { lvl: 8, t: .2, sw: 0 }; renderSlots(); }, chest: (dx, dy) => CHESTS.push({ x: hero.x + dx, y: hero.y + dy, t: 0 }), runes: () => { W8.runes = { lvl: 5, t: .2, sw: 0 }; }, gem: (x, y, v) => GEMS.push({ x, y, z: 0, vz: 0, vx: 0, vy: 0, v, kind: 'xp', pull: false }) };
+window.__G = { get HAZ() { return HAZ; }, get ice() { return { cold, fires: FIRES, boss }; }, supply: () => { supplyT = 0; }, get SUPPLY() { return SUPPLY; }, get sel() { return sel; }, get mapSel() { return mapSel; }, get gold() { return gold; }, evoAll: () => { for (const k of ['staff','runes','sickle','bell','potion','revolver']) W8[k] = { lvl: 8, t: .2, sw: 0, evo: true }; renderSlots(); }, train: () => { trainT = 0; }, get TRAIN() { return TRAIN; }, unlock: () => { UNLOCK.swamp = true; UNLOCK.factory = true; UNLOCK.metro = true; renderMaps(); }, setMap: m => { mapSel = m; },  get HAM() { return HAM; }, drop: () => { for (const k of Object.keys(DATA.pickups)) GEMS.push({ x: hero.x + U.rand(-60, 60), y: hero.y + U.rand(-60, 60), z: 0, vz: 0, vx: 0, vy: 0, v: 1, kind: k, pull: false }); }, get S() { return S; }, start, get hero() { return hero; }, get E() { return E; }, setT: v => T = v, levelUp: () => { pendingLv++; }, map: id => { mapSel = id; }, give: (k, kind) => { if (kind === 'p') { PS[k] = 1; DATA.passives[k].apply(hero); } else W8[k] = { lvl: 8, t: .2, sw: 0 }; renderSlots(); }, chest: (dx, dy) => CHESTS.push({ x: hero.x + dx, y: hero.y + dy, t: 0 }), runes: () => { W8.runes = { lvl: 5, t: .2, sw: 0 }; }, gem: (x, y, v) => GEMS.push({ x, y, z: 0, vz: 0, vx: 0, vy: 0, v, kind: 'xp', pull: false }) };
 })();

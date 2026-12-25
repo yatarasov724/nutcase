@@ -73,6 +73,23 @@ const R = {
     if (!p) p = this.pools[name] = { list: [], n: 0, layer, tex, blend };
     return p;
   },
+  // капкан: раскрытые зубастые челюсти, сработавший — сомкнутые
+  drawTrap(g, z) {
+    const a = z.done ? Math.max(0, Math.min(1, z.t * 1.7)) : 1, { x, y } = z, W = 20, H = 12;
+    g.lineStyle(0); g.beginFill(0x000000, .35 * a); g.drawEllipse(x, y + 3, W + 5, H + 3); g.endFill();
+    // цепь с колышком
+    g.lineStyle(2.5, 0x3a3632, a); for (let i = 0; i < 3; i++) g.drawEllipse(x + W + 4 + i * 6, y + 2 + i * 2, 3.5, 2.5);
+    const tooth = (tx, ty, dy) => { g.lineStyle(1.5, 0x14110e, a); g.beginFill(0xd8dde2, a); g.drawPolygon([tx - 3.5, ty, tx + 3.5, ty, tx, ty + dy]); g.endFill(); };
+    if (z.done) {
+      g.lineStyle(5, 0x14110e, a); g.moveTo(x - W, y); g.lineTo(x + W, y); g.lineStyle(2.5, 0x8a9096, a); g.moveTo(x - W, y); g.lineTo(x + W, y);
+      for (let i = -2; i <= 2; i++) { tooth(x + i * 7, y, -13); tooth(x + i * 7 + 3.5, y - 8, 11); }
+      return;
+    }
+    g.lineStyle(6, 0x14110e, a); g.drawEllipse(x, y, W, H); g.lineStyle(3, 0x9aa0a6, a); g.drawEllipse(x, y, W, H);
+    for (let i = 1; i < 6; i++) { const an = i / 6 * Math.PI, tx = x + Math.cos(an) * W, ty = Math.sin(an) * H; tooth(tx, y - ty, 8); tooth(tx, y + ty, -8); }
+    g.lineStyle(1.5, 0x14110e, a); g.beginFill(0x8a5a2a, a); g.drawEllipse(x, y, 6, 4); g.endFill(); g.lineStyle(0);
+  },
+
   begin(name, layer, tex, blend) { const p = this.pool(name, layer, tex, blend); p.n = 0; return p; },
   get(p) {
     let s = p.list[p.n];
@@ -165,7 +182,7 @@ const R = {
         for (let i = 0; i < (z.mire ? 14 : 4); i++) { const b = (t * .7 + i * 1.37) % 1, an = i * 2.4 + z.x, rr = z.r * .8 * ((i * .37) % 1); gh.drawCircle(z.x + Math.cos(an) * rr, z.y + Math.sin(an) * rr * .65, 2 + b * 4); }
         gh.endFill();
       } else if (z.acid) { gh.beginFill(0x9dff4a, Math.min(.4, z.t * .3)); gh.drawEllipse(z.x, z.y, z.r, z.r * .6); gh.endFill(); }
-      else if (z.trap) { const a = z.done ? Math.max(0, z.t) : 1; gh.lineStyle(2.5, 0x9a8a78, a); gh.drawCircle(z.x, z.y, 11); gh.lineStyle(0); gh.beginFill(0x6a5a48, a * .8); for (let i = 0; i < 8; i++) { const an = i / 8 * 6.283; gh.drawRect(z.x + Math.cos(an) * 12 - 1.5, z.y + Math.sin(an) * 12 - 1.5, 3, 3); } gh.endFill(); gh.beginFill(0xff3a2a, .8 * a); gh.drawCircle(z.x, z.y, 2.5); gh.endFill(); }
+      else if (z.trap) this.drawTrap(gh, z);
       else if (z.press) {
         const k = 1 - Math.max(0, z.t) / z.life, a = z.t > 0 ? .25 + k * .5 : Math.max(0, .6 + z.t * 3);
         gh.lineStyle(3, z.bucket ? 0xffd23a : 0xff3a2a, a); gh.beginFill(z.bucket ? 0xffb030 : 0xff2a1a, a * .25); gh.drawEllipse(z.x, z.y, z.r, z.r * .65); gh.endFill();
