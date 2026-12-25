@@ -29,6 +29,8 @@ addEventListener('pointerup', jEnd); addEventListener('pointercancel', jEnd);
 let DAILY = null, keep = null;   // забег дня и выбор игрока, который он временно подменяет
 let S = 'menu', EP = [], hero, E, PR, GEMS, CHESTS, HAZ, TL, FLIES, W8, PS, boss, cam, ALLY, BOLTS, STRIKES, HAM = [];
 const SD = SAVE.load();
+const lateUnlock = d => { if (((d.stats || {}).wins || {}).metro) d.unlock.port = true; return d; };
+lateUnlock(SD);
 I18N.init();
 let sel = SD.hero, mapSel = SD.map, UNLOCK = SD.unlock;
 if (!UNLOCK[mapSel]) mapSel = 'suburb';
@@ -77,6 +79,7 @@ function reset() {
   W8 = { [w0]: { lvl: 1, t: .4, sw: 0, evo: false } };
   if (sel === 'baryga') W8[U.pick(['mace', 'potion', 'bow', 'staff', 'sickle', 'runes', 'bell', 'flamer', 'mines'].filter(WOPEN))] = { lvl: 1, t: 1, sw: 0, evo: false }; PS = {}; hero.mainW = w0; hero.atk = 0; hero.dir = 'side';
   boss = null; cam = { x: 0, y: 0 };
+  resetIce();
   SUPPLY = null; supplyT = 40; T = 0; kills = 0; gold = 0; spawnT = 0; packT = 25; eliteT = 75; bossSpawned = false; DROPT = {}; TRAIN = null; trainT = 10; alarm = 0; alarmT = 60; pressT = 5; barrelT = 1; threat = 0; bossN = 0; bossNext = 0; combo = 0; comboT = 0; pendingLv = 0;
   if (DAILY) {
     const r = DAILY.rule.id;
@@ -110,15 +113,16 @@ function nearest(x, y, maxR = 520) {
 
 // ---------- враги ----------
 function spawnEnemy(type, opt = {}) {
-  const d = DATA.enemies[type], th = THR(), s = (1 + T / 75) * (1 + th * DATA.threatHp);
+  const d = DATA.enemies[type], th = THR(), s = (1 + T / 75) * (1 + th * DATA.threatHp) * (MAP().hpMul || 1);
   let x = opt.x, y = opt.y;
   let rise = 0;
   if (x === undefined && d.emerge && !opt.elite && Math.random() < .5) { const a = Math.random() * 6.283, R0 = U.rand(150, 260); x = hero.x + Math.cos(a) * R0; y = hero.y + Math.sin(a) * R0; rise = .9; FX.burst(x, y, 12, { c: ['#5a7a3a', '#9dff4a', '#3a4a2a'], max: 140, up: 160, s: 3, life: .6 }); }
   if (x === undefined) { const a = opt.a ?? Math.random() * 6.283, R = Math.hypot(W, H) / 2 + 60 + Math.random() * 60; x = hero.x + Math.cos(a) * R; y = hero.y + Math.sin(a) * R; }
   const e = { type, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: d.r, hp: d.hp * s, mh: d.hp * s, spd: d.spd * (1 + T / 900) * U.rand(.92, 1.08) * (rule('frenzy') ? 1.25 : 1), dmg: d.dmg,
-    xp: d.xp * (1 + th * .1), col: d.col, ph: Math.random() * 4, fl: 0, sq: 1, scale: 1, stun: 0, rc: 0, sc: 0, bc: 0, dead: false };
-  e.dmg *= 1 + th * DATA.threatDmg;
-  if (d.boss) Object.assign(e, { hp: d.hp * (1 + bossN * .8), mh: d.hp * (1 + bossN * .8), dmg: e.dmg, boss: true, beamT: 3, phase: 1, summonT: 6, beam: null });
+    xp: d.xp * (1 + th * .1) * (MAP().xpMul || 1), col: d.col, ph: Math.random() * 4, fl: 0, sq: 1, scale: 1, stun: 0, rc: 0, sc: 0, bc: 0, dead: false };
+  e.dmg *= (1 + th * DATA.threatDmg) * (MAP().dmgMul || 1);
+  const bhp = d.hp * (1 + bossN * .8) * (MAP().bossHp || 1);
+  if (d.boss) Object.assign(e, { hp: bhp, mh: bhp, dmg: e.dmg, boss: true, beamT: 3, phase: 1, summonT: 6, beam: null });
   if (opt.elite) {
     const pk = U.pick(DATA.elitePerks);
     Object.assign(e, { elite: pk, scale: 1.7, r: e.r * 1.7, hp: e.hp * 12, mh: e.hp * 12, xp: e.xp * 8, dmg: e.dmg * 1.5 });
@@ -559,16 +563,83 @@ function hurtHero(d) {
   h.hp -= dmg; h.inv = .5; h.sqx = 1.25; h.sqy = .8;
   FX.hitstop(60); FX.shake(.35); FX.flash('rgba(200,30,30,.35)', .2); SFX.hurt(); U.vibrate(40);
   FX.burst(h.x, h.y - 16, 10, { c: ['#c43a2f', '#7a1a14'], max: 200 });
-  if (h.hp <= 0) {
-    if (h.revives > 0) {
+  if (h.hp <= 0) heroDown();
+}
+function heroDown() {
+  const h = hero;
+  if (h.revives > 0) {
       h.revives--; h.hp = h.max * .5; h.inv = 2;
       banner('Второй шанс'); FX.flash('#fff4c4', .35); FX.shake(.6); SFX.slam(); RND.shock(...scr(h.x, h.y), 30);
       for (const e of E) { const dx = e.x - h.x, dy = e.y - h.y, l = Math.hypot(dx, dy) || 1; if (l < 320 && !e.boss) { e.kx += dx / l * 500; e.ky += dy / l * 500; e.stun = 1.2; } }
-    } else gameOver();
-  }
+  } else gameOver();
 }
 
 // ---------- спавн ----------
+// порт: холод копится, греют только горящие бочки, а они догорают
+const WARM = 115, FUEL = 11, FREEZE = 30;
+let FIRES = [], cold = 0, fireT = 0, frostT = 0, snuffT = 8, coldSaid = false;
+const warmAt = (f, x, y) => Math.hypot(x - f.x, (y - f.y) / .72) < WARM;
+function addFire(x, y) { const f = { type: 'barrel', x, y, s: Math.random(), fuel: FUEL }; ART.collide(f, 22); FIRES.push(f); }
+function resetIce() { FIRES = []; ART.extra = FIRES; cold = 0; fireT = 0; frostT = 0; snuffT = 8; coldSaid = false; if (MAP().ice) addFire(96, -40); }
+function iceUpdate(dt) {
+  if (!MAP().ice) return;
+  const h = hero;
+  if (!coldSaid && T > 1.5) { coldSaid = true; banner('Холодно! Грейся у горящих бочек'); }
+  const f = FIRES.find(q => q.fuel > 0 && warmAt(q, h.x, h.y));
+  if (f) { cold = Math.max(0, cold - dt / 3.5); f.fuel -= dt; } else cold = Math.min(1, cold + dt / FREEZE);
+  for (let i = FIRES.length - 1; i >= 0; i--) {
+    const q = FIRES[i];
+    if (q.fuel <= 0) { FX.burst(q.x, q.y - 30, 14, { c: ['#8a8f99', '#c8ccd4', '#5a5f68'], max: 60, up: 90, s: 4, life: .9, grav: -30 }); if (q === f) banner('Бочка погасла. Ищи следующую'); FIRES.splice(i, 1); }
+    else if (Math.hypot(q.x - h.x, q.y - h.y) > 1500) FIRES.splice(i, 1);
+  }
+  // рядом всегда есть куда бежать: держим две бочки
+  fireT -= dt;
+  if (fireT <= 0 && FIRES.filter(q => Math.hypot(q.x - h.x, q.y - h.y) < 900).length < 2) {
+    fireT = 3; const a = Math.random() * 6.283, r0 = U.rand(380, 620); addFire(h.x + Math.cos(a) * r0, h.y + Math.sin(a) * r0);
+  }
+  if (cold >= 1) {
+    frostT -= dt;
+    if (frostT <= 0) { frostT = 1; h.hp -= h.max * .05; FX.flash('rgba(120,180,255,.3)', .25); SFX.tone(160, .18, 'triangle', .07); if (h.hp <= 0) heroDown(); }
+  } else frostT = 0;
+  // босс в ярости задувает огонь
+  if (boss && !boss.dead && boss.phase >= 2) {
+    snuffT -= dt;
+    if (snuffT <= 0) {
+      snuffT = 9; const q = FIRES.slice().sort((a, b) => U.dist2(a, h) - U.dist2(b, h))[0];
+      if (q) { q.fuel = Math.min(q.fuel, 1.2); banner('Циклоп задувает огонь!'); FX.ring(q.x, q.y, 10, WARM, '#a9c8ff', .5, 8); }
+    }
+  }
+}
+function drawIce(ox, oy, t) {
+  if (!MAP().ice) return;
+  cx.save();
+  for (const f of FIRES) {
+    const x = f.x - ox, y = f.y - oy, k = Math.max(0, f.fuel / FUEL);
+    if (x < -WARM || y < -WARM || x > W + WARM || y > H + WARM) continue;
+    cx.strokeStyle = `rgba(255,150,60,${.55 + Math.sin(t * 4) * .1})`; cx.lineWidth = 2; cx.setLineDash([8, 7]);
+    cx.beginPath(); cx.ellipse(x, y, WARM, WARM * .72, 0, 0, 7); cx.stroke(); cx.setLineDash([]);
+    // сколько ещё гореть
+    cx.fillStyle = 'rgba(0,0,0,.7)'; cx.fillRect(x - 20, y + 8, 40, 5); cx.fillStyle = '#ff9a3a'; cx.fillRect(x - 19, y + 9, 38 * k, 3);
+  }
+  // мороз по краям
+  if (cold > .4) { const a = (cold - .4) * .9; const g = cx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .7); g.addColorStop(0, 'rgba(170,210,255,0)'); g.addColorStop(1, `rgba(170,210,255,${a})`); cx.fillStyle = g; cx.fillRect(0, 0, W, H); }
+  // шкала холода под здоровьем
+  const hx = hero.x - ox, hy = hero.y - oy;
+  cx.fillStyle = 'rgba(0,0,0,.7)'; cx.fillRect(hx - 22, hy + 25, 44, 6);
+  cx.fillStyle = cold > .5 ? '#e8f4ff' : '#5fb8ff'; cx.fillRect(hx - 21, hy + 26, 42 * cold, 4);
+  if (cold > .5) { cx.font = "700 11px 'PT Sans',sans-serif"; cx.textAlign = 'center'; cx.lineWidth = 3; cx.strokeStyle = 'rgba(0,0,0,.75)'; const s = I18N.tr(cold >= 1 ? 'ЗАМЕРЗАЕШЬ!' : 'Холодно'); cx.strokeText(s, hx, hy + 43); cx.fillStyle = '#dceeff'; cx.fillText(s, hx, hy + 43); }
+  // стрелка к ближайшей бочке, когда пора греться
+  const q = cold > .35 && FIRES.slice().sort((a, b) => U.dist2(a, hero) - U.dist2(b, hero))[0];
+  if (q) {
+    const x = q.x - ox, y = q.y - oy;
+    if (x < 0 || y < 0 || x > W || y > H) {
+      const a = Math.atan2(q.y - hero.y, q.x - hero.x), R0 = Math.min(W, H) * .32;
+      cx.translate(hx + Math.cos(a) * R0, hy + Math.sin(a) * R0); cx.rotate(a);
+      cx.fillStyle = '#ff9a3a'; cx.strokeStyle = '#14110e'; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(16, 0); cx.lineTo(-8, -11); cx.lineTo(-3, 0); cx.lineTo(-8, 11); cx.closePath(); cx.stroke(); cx.fill();
+    }
+  }
+  cx.restore();
+}
 let alarm = 0, alarmT = 60, pressT = 5, barrelT = 1;
 // пригород: раз в минуту-полторы с неба падает ящик снабжения, за ним надо успеть
 let SUPPLY = null, supplyT = 40;
@@ -659,6 +730,7 @@ function metroUpdate(dt) {
   }
 }
 function factoryUpdate(dt) {
+  iceUpdate(dt);
   metroUpdate(dt);
   supplyUpdate(dt);
   if (!MAP().factory) return;
@@ -876,11 +948,13 @@ function update(dt) {
   let slow = 1;
   if (ART.water(h.x, h.y)) { slow = .88; if (h.moving && Math.random() < dt * 10) FX.burst(h.x, h.y + 6, 2, { c: ['#9dff4a', '#5a8a4a'], max: 40, up: 50, s: 2, life: .35 }); }
   for (const z of HAZ) if (z.mud && (z.x - h.x) ** 2 + ((z.y - h.y) / .6) ** 2 < z.r * z.r) slow = .6;
-  const a = 1 - Math.exp(-dt * 14);
+  if (cold > .5) slow *= 1 - (cold - .5) * .7;
+  const a = 1 - Math.exp(-dt * (ART.ice(h.x, h.y) ? 2.2 : 14));
   if (h.root > T) slow = 0;
   h.vx += (mx * h.spd * slow - h.vx) * a; h.vy += (my * h.spd * slow - h.vy) * a;
   h.x += h.vx * dt; h.y += h.vy * dt;
   { const bv = ART.belt(h.x, h.y); if (bv) h.x += bv * dt; }
+  ART.collide(h, h.r);
   const sp = Math.hypot(h.vx, h.vy); h.moving = sp > 20;
   if (Math.abs(h.vx) > 10) h.face = Math.sign(h.vx);
   if (h.moving) h.dir = Math.abs(h.vy) > Math.abs(h.vx) * 1.15 ? (h.vy < 0 ? 'up' : 'down') : 'side';
@@ -984,6 +1058,13 @@ function update(dt) {
       const push = (e.r + h.r - l); e.x -= dx / l * push; e.y -= dy / l * push;
     }
     if (l > 1500 && !e.boss && !e.elite) e.dead = true;
+  }
+  // предметы держат и врагов: упёрся — обходит сбоку. Боссы идут напролом
+  for (const e of E) {
+    if (e.dead || e.boss || e.rise > 0 || e.type === 'xbarrel') continue;
+    const p = ART.collide(e, e.r * .6); if (!p) continue;
+    const side = (h.y - p.y) * (e.x - p.x) - (h.x - p.x) * (e.y - p.y) < 0 ? 1 : -1, l = Math.hypot(e.x - p.x, e.y - p.y) || 1;
+    if (!(e.stun > 0)) { e.x += (e.y - p.y) / l * side * e.spd * .8 * dt; e.y -= (e.x - p.x) / l * side * e.spd * .8 * dt; }
   }
   // расталкивание по сетке
   for (const e of E) {
@@ -1144,6 +1225,7 @@ function drawSupply(ox, oy, t) {
 }
 function drawMarkers(ox, oy, t) {
   const pad = 34;
+  drawIce(ox, oy, t);
   drawSupply(ox, oy, t);
   drawHint();
   if (DAILY) {  // правило дня всё время перед глазами
@@ -1204,6 +1286,7 @@ function drawMinimap(t) {
   for (let i = 0; i < E.length; i += E.length > 160 ? 2 : 1) { const e = E[i]; if (!e.dead && !e.boss && !e.elite) dot(e.x, e.y, e.type === 'xbarrel' ? 4 : 2, e.type === 'xbarrel' ? '#ff9a2a' : 'rgba(220,70,50,.8)'); }
   for (const e of E) if (e.elite && !e.dead) dot(e.x, e.y, 5, '#ff9a3a', true);
   for (const g of GEMS) if (g.kind !== 'xp' && g.kind !== 'gold') dot(g.x, g.y, 4, '#5ff5e0');
+  if (MAP().ice) for (const f of FIRES) dot(f.x, f.y, 6, '#ffb347', true);
   if (boss && !boss.dead) dot(boss.x, boss.y, 9, '#ff3322', true);
   const pul = 6 + Math.sin(t * 6) * 1.5;
   for (const c of CHESTS) dot(c.x, c.y, pul, '#ffd23a', true);
@@ -1284,11 +1367,12 @@ function victory() {
   let unl = '';
   if (DAILY) { /* карты открывает только обычный забег */ }
   else if (mapSel === 'suburb' && !UNLOCK.swamp) { UNLOCK.swamp = true; unl = 'Открыта новая карта: Кислотные топи'; SAVE.commit({ unlock: UNLOCK }); }
+  if (mapSel === 'metro' && !UNLOCK.port) { UNLOCK.port = true; unl = 'Открыта новая карта: Мёрзлый порт'; SAVE.commit({ unlock: UNLOCK }); }
   if (mapSel === 'factory' && !UNLOCK.metro) { UNLOCK.metro = true; unl = 'Открыта новая карта: Тёмная подземка'; SAVE.commit({ unlock: UNLOCK }); }
   if (mapSel === 'swamp' && !UNLOCK.factory) { UNLOCK.factory = true; unl = 'Открыта новая карта: Мёртвый завод'; SAVE.commit({ unlock: UNLOCK }); }
   $('winUnlock').textContent = unl; $('winUnlock').style.display = unl ? '' : 'none';
   $('winTitle').textContent = MAP().bossName + (mapSel === 'swamp' ? ' повержена' : ' повержен');
-  $('winSub').textContent = mapSel === 'suburb' ? 'Пригород затих. Ненадолго.' : mapSel === 'swamp' ? 'Топи успокоились. Завод тебя заждался.' : mapSel === 'factory' ? 'Завод встал. Внизу, в подземке, что-то гудит.' : 'Последний состав ушёл. Пока что.'; $('winStats').innerHTML = stats(); show('win'); }
+  $('winSub').textContent = mapSel === 'suburb' ? 'Пригород затих. Ненадолго.' : mapSel === 'swamp' ? 'Топи успокоились. Завод тебя заждался.' : mapSel === 'factory' ? 'Завод встал. Внизу, в подземке, что-то гудит.' : mapSel === 'port' ? 'Порт оттаял. Хотя бы на сегодня.' : 'Последний состав ушёл. Пока что.'; $('winStats').innerHTML = stats(); show('win'); }
 function stats() { return [['Время', U.fmt(T)], ['Повержено', kills], ['Уровень', hero.lvl], ['Гайки в копилку', '+' + gold]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join(''); }
 
 // ---------- выбор героя ----------
@@ -1679,7 +1763,7 @@ $('setBtn').onclick = () => { syncSet(); SAVE.setState(SAVE.cloudState); hide('m
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!runRec && S !== 'menu') sendRun(runWon ? 'win' : 'left'); if (S === 'play' || S === 'pause' || S === 'up' || S === 'chest') bank(); if (S === 'play') togglePause(); } });
 window.addEventListener('pagehide', () => { if (S !== 'menu') bank(); });
 // облако прислало более полный прогресс
-SAVE.onChange = d => { NUTS = d.nuts; META = d.meta; UNLOCK = d.unlock; best = d.best || 0; if (!UNLOCK[mapSel]) mapSel = 'suburb'; updNuts(); renderMaps(); SAVE.setState(SAVE.cloudState); };
+SAVE.onChange = d => { lateUnlock(d); NUTS = d.nuts; META = d.meta; UNLOCK = d.unlock; best = d.best || 0; if (!UNLOCK[mapSel]) mapSel = 'suburb'; updNuts(); renderMaps(); SAVE.setState(SAVE.cloudState); };
 $('bkCopy').onclick = async () => { const c = SAVE.exportCode(); $('bkCode').value = c; try { await navigator.clipboard.writeText(c); $('bkMsg').textContent = 'Код скопирован. Сохрани его где-нибудь.'; } catch (e) { $('bkMsg').textContent = 'Скопируй код из поля вручную.'; $('bkCode').select(); } };
 $('bkLoad').onclick = () => { const ok = SAVE.importCode($('bkCode').value); $('bkMsg').textContent = ok ? 'Прогресс восстановлен.' : 'Код не подошёл. Проверь, что он вставлен целиком.'; if (ok) renderShop(); };
 if (SD.gfx === 0) { RND.setQuality(false); $('gfx').textContent = 'Графика: экономная'; }
@@ -1747,5 +1831,5 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localh
     } catch (e) { console.warn('офлайн-режим не включился', e); }
   }, 1500));
 }
-window.__G = { supply: () => { supplyT = 0; }, get SUPPLY() { return SUPPLY; }, get sel() { return sel; }, get mapSel() { return mapSel; }, get gold() { return gold; }, evoAll: () => { for (const k of ['staff','runes','sickle','bell','potion','revolver']) W8[k] = { lvl: 8, t: .2, sw: 0, evo: true }; renderSlots(); }, train: () => { trainT = 0; }, get TRAIN() { return TRAIN; }, unlock: () => { UNLOCK.swamp = true; UNLOCK.factory = true; UNLOCK.metro = true; renderMaps(); }, setMap: m => { mapSel = m; },  get HAM() { return HAM; }, drop: () => { for (const k of Object.keys(DATA.pickups)) GEMS.push({ x: hero.x + U.rand(-60, 60), y: hero.y + U.rand(-60, 60), z: 0, vz: 0, vx: 0, vy: 0, v: 1, kind: k, pull: false }); }, get S() { return S; }, start, get hero() { return hero; }, get E() { return E; }, setT: v => T = v, levelUp: () => { pendingLv++; }, map: id => { mapSel = id; }, give: (k, kind) => { if (kind === 'p') { PS[k] = 1; DATA.passives[k].apply(hero); } else W8[k] = { lvl: 8, t: .2, sw: 0 }; renderSlots(); }, chest: (dx, dy) => CHESTS.push({ x: hero.x + dx, y: hero.y + dy, t: 0 }), runes: () => { W8.runes = { lvl: 5, t: .2, sw: 0 }; }, gem: (x, y, v) => GEMS.push({ x, y, z: 0, vz: 0, vx: 0, vy: 0, v, kind: 'xp', pull: false }) };
+window.__G = { get ice() { return { cold, fires: FIRES, boss }; }, supply: () => { supplyT = 0; }, get SUPPLY() { return SUPPLY; }, get sel() { return sel; }, get mapSel() { return mapSel; }, get gold() { return gold; }, evoAll: () => { for (const k of ['staff','runes','sickle','bell','potion','revolver']) W8[k] = { lvl: 8, t: .2, sw: 0, evo: true }; renderSlots(); }, train: () => { trainT = 0; }, get TRAIN() { return TRAIN; }, unlock: () => { UNLOCK.swamp = true; UNLOCK.factory = true; UNLOCK.metro = true; renderMaps(); }, setMap: m => { mapSel = m; },  get HAM() { return HAM; }, drop: () => { for (const k of Object.keys(DATA.pickups)) GEMS.push({ x: hero.x + U.rand(-60, 60), y: hero.y + U.rand(-60, 60), z: 0, vz: 0, vx: 0, vy: 0, v: 1, kind: k, pull: false }); }, get S() { return S; }, start, get hero() { return hero; }, get E() { return E; }, setT: v => T = v, levelUp: () => { pendingLv++; }, map: id => { mapSel = id; }, give: (k, kind) => { if (kind === 'p') { PS[k] = 1; DATA.passives[k].apply(hero); } else W8[k] = { lvl: 8, t: .2, sw: 0 }; renderSlots(); }, chest: (dx, dy) => CHESTS.push({ x: hero.x + dx, y: hero.y + dy, t: 0 }), runes: () => { W8.runes = { lvl: 5, t: .2, sw: 0 }; }, gem: (x, y, v) => GEMS.push({ x, y, z: 0, vz: 0, vx: 0, vy: 0, v, kind: 'xp', pull: false }) };
 })();

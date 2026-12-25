@@ -19,7 +19,7 @@ const ART = {
     x.fillStyle = g; x.fillRect(0, 0, 256, 256);
     this.lightSprite = c;
     for (const n of this.NAMES) this.loadSheet(n);
-    for (const k of ['tile_asphalt', 'tile_dirt', 'tile_mud', 'tile_water', 'tile_concrete', 'tile_plate', 'tile_metro', 'prop_xbarrel', 'prop_train', ...this.PROPS.map(p => 'prop_' + p)]) {
+    for (const k of ['tile_asphalt', 'tile_dirt', 'tile_mud', 'tile_water', 'tile_concrete', 'tile_plate', 'tile_metro', 'tile_snow', 'tile_ice', 'prop_xbarrel', 'prop_train', ...this.PROPS.map(p => 'prop_' + p)]) {
       const im = LOAD.track(new Image());
       im.onload = () => { this.img[k] = im; if (k.startsWith('tile')) { this.chunks.clear(); this.ver++; } };
       im.src = 'assets/sprites/' + k + '.png';
@@ -56,6 +56,8 @@ const ART = {
     // жёлтая полоса края платформы
     for (const ey of [yc - 62, yc + 56]) { x.fillStyle = '#c9a227'; x.fillRect(0, ey, S, 6); }
   },
+  ice(x, y) { return this.map === 'port' && this.noise(x / 340 + 9, y / 340 + 4) > .54; },
+  extra: [],  // то, что ставит сама игра: горящие бочки в порту
   water(x, y) { return this.map === 'swamp' && this.noise(x / 340 + 9, y / 340 + 4) > .52; },
   PROPW: { slamp: 26, bench: 92, turnstile: 70, pillar: 44, junk: 96, lathe: 120, pipes: 100, cabinet: 58, pallets: 96, tree: 92, pipe: 66, sunkcar: 120, reeds: 46, wbarrel: 64, logshroom: 74, sign: 40, barrel: 34, radbarrel: 38, crystal: 58, wreck: 132, lamp: 54, tires: 42, block: 52 },
 
@@ -103,7 +105,7 @@ const ART = {
     const key = cx + ',' + cy;
     let pr = this.propCache.get(key);
     if (pr) return pr;
-    const S = this.CHUNK, r = U.seeded(U.hash(cx, cy) + 913 + (this.map === 'swamp' ? 77 : this.map === 'factory' ? 151 : this.map === 'metro' ? 233 : 0)), wx = cx * S, wy = cy * S;
+    const S = this.CHUNK, r = U.seeded(U.hash(cx, cy) + 913 + (this.map === 'swamp' ? 77 : this.map === 'factory' ? 151 : this.map === 'metro' ? 233 : this.map === 'port' ? 311 : 0)), wx = cx * S, wy = cy * S;
     pr = [];
     const add = (type, n) => { for (let i = 0; i < n; i++) pr.push({ type, x: wx + 40 + r() * (S - 80), y: wy + 40 + r() * (S - 80), s: r() }); };
     if (cx || cy) {
@@ -114,10 +116,30 @@ const ART = {
       if (this.map === 'swamp') pr = pr.filter(p => !this.water(p.x, p.y) || p.type === 'reeds');
       if (this.map === 'metro') pr = pr.filter(p => !this.rail(p.y) && !this.rail(p.y - 40) && !this.rail(p.y + 40));
       if (this.map === 'factory') pr = pr.filter(p => !this.belt(p.x, p.y) && !this.belt(p.x, p.y - 40) && !this.belt(p.x, p.y + 30));
+      // твёрдые не наезжают друг на друга, чтобы в стыке нельзя было застрять
+      pr = pr.filter((p, n) => { const a = this.SOLID[p.type]; return !a || !pr.slice(0, n).some(q => { const b = this.SOLID[q.type]; return b && Math.hypot((p.x - q.x) / (a[0] + b[0] + 30), (p.y - q.y) / (a[1] + b[1] + 30)) < 1; }); });
     }
     this.propCache.set(key, pr);
     if (this.propCache.size > 400) this.propCache.delete(this.propCache.keys().next().value);
     return pr;
+  },
+
+  // крупные предметы твёрдые: овал у основания [полуширина, полувысота]; трава и грибы проходимы
+  SOLID: { wreck: [56, 20], sunkcar: [48, 18], lathe: [50, 18], pipes: [42, 16], pallets: [40, 18], junk: [40, 16], bench: [40, 12], logshroom: [32, 13], turnstile: [28, 14], wbarrel: [26, 13], crystal: [24, 13], pipe: [24, 14], block: [22, 12], cabinet: [22, 12], tires: [18, 11], pillar: [16, 11], radbarrel: [15, 10], barrel: [14, 9], tree: [12, 8], lamp: [8, 6], slamp: [8, 6], sign: [7, 5] },
+  // выталкивает круг радиуса r из предметов; возвращает предмет, в который упёрлись
+  collide(o, r) {
+    const S = this.CHUNK, m = 80; let hit = null;
+    const near = this.extra.slice();
+    for (let i = Math.floor((o.x - m) / S); i <= Math.floor((o.x + m) / S); i++) for (let j = Math.floor((o.y - m) / S); j <= Math.floor((o.y + m) / S); j++) near.push(...this.props(i, j));
+    for (const p of near) {
+      const f = this.SOLID[p.type]; if (!f) continue;
+      const rx = f[0] + r, ry = f[1] + r * .6, cy = p.y - f[1] * .6;
+      let nx = (o.x - p.x) / rx, ny = (o.y - cy) / ry; const d = Math.hypot(nx, ny);
+      if (d >= 1) continue;
+      if (d < 1e-4) { nx = 0; ny = 1; } else { nx /= d; ny /= d; }
+      o.x = p.x + nx * rx; o.y = cy + ny * ry; hit = p;
+    }
+    return hit;
   },
 
   // холст земли участка; gen=false — только из кэша, без рисования
@@ -140,7 +162,7 @@ const ART = {
       const n0 = 34, [mc, mx] = U.canvas(n0, n0), md = mx.createImageData(n0, n0);
       for (let j = 0; j < n0; j++) for (let i = 0; i < n0; i++) {
         const v = this.noise((wx + (i - 1) * S / (n0 - 2)) / 340 + 9, (wy + (j - 1) * S / (n0 - 2)) / 340 + 4);
-        md.data[(j * n0 + i) * 4 + 3] = Math.max(0, Math.min(255, (v - (sw ? .52 : .5)) * 255 * (sw ? 9 : 5)));
+        md.data[(j * n0 + i) * 4 + 3] = Math.max(0, Math.min(255, (v - (sw ? .52 : .5)) * 255 * (sw || this.map === 'port' ? 9 : 5)));
       }
       mx.putImageData(md, 0, 0);
       dx.globalCompositeOperation = 'destination-in'; dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high';
@@ -165,7 +187,7 @@ const ART = {
     if (this.map === 'factory') this.drawBelt(x, cx, cy, S);
     if (this.map === 'metro') this.drawRails(x, cy, S);
     // разметка дороги в некоторых чанках
-    if (!sw && this.map !== 'factory' && this.map !== 'metro' && Math.abs(cy) % 3 === 1) {
+    if (!sw && this.map !== 'factory' && this.map !== 'metro' && this.map !== 'port' && Math.abs(cy) % 3 === 1) {
       const y0 = S * .5 + (r() - .5) * 40;
       x.fillStyle = 'rgba(235,215,140,.55)';
       for (let i = 0; i < S; i += 56) if (r() > .25) { x.save(); x.translate(i, y0); x.rotate((r() - .5) * .05); x.fillRect(0, -3, 32, 6); x.restore(); }
@@ -191,7 +213,7 @@ const ART = {
       for (let k = 0; k < 30; k++) { const gx = px + (r() - .5) * rad * 1.6, gy = py + (r() - .5) * rad; x.beginPath(); x.moveTo(gx, gy); x.lineTo(gx + (r() - .5) * 5, gy - 4 - r() * 7); x.stroke(); }
     }
     // лужи
-    for (let i = 0; i < 2; i++) if (r() < .5) {
+    for (let i = 0; i < (this.map === 'port' ? 0 : 2); i++) if (r() < .5) {
       const px = r() * S, py = r() * S, rad = 14 + r() * 26;
       x.fillStyle = 'rgba(58,66,72,.9)'; x.beginPath(); x.ellipse(px, py, rad, rad * .45, 0, 0, 7); x.fill();
       x.fillStyle = 'rgba(190,210,225,.3)'; x.beginPath(); x.ellipse(px - rad * .2, py - rad * .1, rad * .5, rad * .15, 0, 0, 7); x.fill();

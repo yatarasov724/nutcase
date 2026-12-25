@@ -205,6 +205,9 @@ const R = {
     if (SUPPLY) { const s = this.get(pi), z = Math.max(0, 1 - SUPPLY.t / 1.4) * 320; s.texture = this.T.crate; s.scale.set(58 / 128); s.position.set(SUPPLY.x, SUPPLY.y - 14 - z); }
     this.end(pi);
 
+    for (const f of ART.extra) if (vis(f.x, f.y, 120)) props.push(f);
+    const tint = DATA.maps[ART.map].tint;
+
     // сущности по глубине
     const pp = this.begin('props', this.ents, this.T.px);
     for (const p of props) {
@@ -212,6 +215,7 @@ const R = {
       if (im) { s.texture = this.propImg(p.type, im); s.anchor.set(.5, .93); const k = ART.PROPW[p.type] / im.width, f2 = (p.type === 'sunkcar' || p.type === 'tree') && p.s >= .5 ? -1 : fl; s.scale.set(k * f2, k); }
       else { s.texture = this.prop(p.type); s.anchor.set(.5, 90 / 110); s.scale.set(.5 * fl, .5); }
       s.position.set(p.x, p.y); s.zIndex = p.y;
+      if (tint && p.type !== 'barrel') s.tint = 0xcfe0ff;
       if (p.type === 'barrel' && Math.random() < dt * 14) FX.burst(p.x + U.rand(-6, 6), p.y - 48, 1, { c: ['#ffb347', '#ff6a1f', '#ffe08a'], min: 4, max: 18, up: 70, up0: 30, s: 3, life: .55, glow: true, grav: -60, drag: 1 });
     }
     this.end(pp);
@@ -228,6 +232,7 @@ const R = {
       if (e.type === 'slime') { const q = 1 + Math.sin(w) * .1 * walk; s.scale.set(k * flip * e.sq * q, k / e.sq / q); s.rotation = 0; s.position.set(e.x, e.y + e.r * .55); }
       else { s.scale.set(k * flip * e.sq, k / e.sq); s.rotation = Math.sin(w) * .02 * walk; s.position.set(e.x, e.y + e.r * .55 - step * (e.type === 'cyclops' ? 3 : 1.5) * walk); }
       s.zIndex = e.y;
+      if (tint) s.tint = tint;
       if (e.rise > 0) { const q = 1 - e.rise / .9; s.scale.y *= q; s.alpha = .4 + q * .6; }
       if (e.charm > 0) s.tint = 0xffd0f0;
     }

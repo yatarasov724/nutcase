@@ -16,7 +16,7 @@ const dayOk = (d, from = -1) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.tes
   [-2, -1, 0, 1].filter(k => k >= from).some(k => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10) === d);
 const idOk = p => typeof p === 'string' && /^[0-9a-f]{32}$/.test(p);
 
-const MAPS = ['suburb', 'swamp', 'factory', 'metro'], HEROES = ['bulldozer', 'acid', 'soyka', 'tesla', 'baryga'];
+const MAPS = ['suburb', 'swamp', 'factory', 'metro', 'port'], HEROES = ['bulldozer', 'acid', 'soyka', 'tesla', 'baryga'];
 const nickOk = n => /^[\p{L}\p{N} _.-]{2,16}$/u.test(n) && !BAD.test(n);
 // отсев явной чуши: столько мутантов за это время не положить
 const scoreOk = (kills, time) => Number.isInteger(kills) && Number.isInteger(time) && kills >= 0 && time >= 0 && time <= 7200 && kills <= 60 + time * 20;
