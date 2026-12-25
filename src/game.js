@@ -614,7 +614,7 @@ function iceUpdate(dt) {
     snuffT -= dt;
     if (snuffT <= 0) {
       snuffT = 9; const q = FIRES.slice().sort((a, b) => U.dist2(a, h) - U.dist2(b, h))[0];
-      if (q) { q.fuel = Math.min(q.fuel, 1.2); banner('Циклоп задувает огонь!'); FX.ring(q.x, q.y, 10, WARM, '#a9c8ff', .5, 8); }
+      if (q) { q.fuel = Math.min(q.fuel, 1.2); banner('Капитан задувает огонь!'); FX.ring(q.x, q.y, 10, WARM, '#a9c8ff', .5, 8); }
     }
   }
 }

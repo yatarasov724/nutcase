@@ -7,9 +7,9 @@ const ART = {
   sheets: {},
   lightSprite: null,
   glowCache: {},
-  NAMES: ['bulldozer', 'acid', 'soyka', 'tesla', 'baryga', 'gul', 'rat', 'marauder', 'slime', 'cyclops', 'drone', 'fx_hammer', 'toad', 'leech', 'drowned', 'mother', 'robot', 'welder', 'bomber', 'crane', 'shade', 'lineman', 'blind', 'driver', ...['bulldozer', 'acid', 'soyka', 'tesla', 'baryga'].flatMap(h => [h + '_up', h + '_down', h + '_atk'])],
+  NAMES: ['bulldozer', 'acid', 'soyka', 'tesla', 'baryga', 'gul', 'rat', 'marauder', 'slime', 'cyclops', 'drone', 'fx_hammer', 'toad', 'leech', 'drowned', 'mother', 'robot', 'welder', 'bomber', 'crane', 'shade', 'lineman', 'blind', 'driver', 'frost', 'docker', 'walrus', 'icerat', 'captain', ...['bulldozer', 'acid', 'soyka', 'tesla', 'baryga'].flatMap(h => [h + '_up', h + '_down', h + '_atk'])],
   // размер кадра в игровых пикселях (= размер в рисовальщике)
-  SIZE: { shade: 80, lineman: 80, blind: 96, driver: 220, robot: 80, welder: 76, bomber: 66, crane: 230, toad: 66, leech: 56, drowned: 84, mother: 200, bulldozer: 96, acid: 84, soyka: 84, tesla: 86, baryga: 92, gul: 66, rat: 64, marauder: 76, slime: 70, cyclops: 170, drone: 46 },
+  SIZE: { shade: 80, lineman: 80, blind: 96, driver: 220, robot: 80, welder: 76, bomber: 66, crane: 230, toad: 66, leech: 56, drowned: 84, mother: 200, bulldozer: 96, acid: 84, soyka: 84, tesla: 86, baryga: 92, gul: 66, rat: 64, marauder: 76, slime: 70, cyclops: 170, drone: 46, frost: 76, docker: 84, walrus: 92, icerat: 58, captain: 210 },
 
   init() {
     const [c, x] = U.canvas(256, 256);
