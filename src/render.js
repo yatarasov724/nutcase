@@ -186,9 +186,24 @@ const R = {
       else if (z.trap) this.drawTrap(gh, z);
       else if (z.press) {
         const k = 1 - Math.max(0, z.t) / z.life, a = z.t > 0 ? .25 + k * .5 : Math.max(0, .6 + z.t * 3);
-        gh.lineStyle(3, z.bucket ? 0xffd23a : 0xff3a2a, a); gh.beginFill(z.bucket ? 0xffb030 : 0xff2a1a, a * .25); gh.drawEllipse(z.x, z.y, z.r, z.r * .65); gh.endFill();
-        if (z.t > 0) { gh.lineStyle(0); gh.beginFill(z.bucket ? 0xffd23a : 0xff3a2a, .35); gh.drawEllipse(z.x, z.y, z.r * k, z.r * .65 * k); gh.endFill(); }
+        const lc = z.ice ? 0x8fd8ff : z.zap || z.bucket ? 0xffd23a : 0xff3a2a, fc = z.ice ? 0x5ab0ff : z.zap || z.bucket ? 0xffb030 : 0xff2a1a;
+        gh.lineStyle(3, lc, a); gh.beginFill(fc, a * .25); gh.drawEllipse(z.x, z.y, z.r, z.r * .65); gh.endFill();
+        if (z.t > 0) { gh.lineStyle(0); gh.beginFill(lc, .35); gh.drawEllipse(z.x, z.y, z.r * k, z.r * .65 * k); gh.endFill(); }
         gh.lineStyle(0);
+      }
+      else if (z.ring) {
+        const a = z.wait > 0 ? .3 + .3 * Math.sin(t * 25) ** 2 : 1, from = z.gap + z.gw, to = z.gap - z.gw + Math.PI * 2;
+        for (const [w, c, al] of [[22, 0xffe27a, .28], [5, 0xfff6c0, .95]]) { gh.lineStyle(w, c, al * a); gh.moveTo(z.x + Math.cos(from) * z.r, z.y + Math.sin(from) * z.r); gh.arc(z.x, z.y, z.r, from, to); }
+        gh.lineStyle(0);
+      }
+      else if (z.anchor) {
+        if (z.wait > 0) { gh.lineStyle(48, 0x8fd8ff, .14 + .18 * Math.sin(t * 25) ** 2); gh.moveTo(z.x, z.y); gh.lineTo(z.x + Math.cos(z.a) * z.len, z.y + Math.sin(z.a) * z.len); gh.lineStyle(0); }
+        else if (z.hx !== undefined) {
+          const c = Math.cos(z.a), s = Math.sin(z.a), pt = (along, side) => [z.hx + c * along - s * side, z.hy + s * along + c * side];
+          gh.lineStyle(5, 0x5a626c, 1); gh.moveTo(z.x, z.y); gh.lineTo(...pt(-34, 0));
+          gh.lineStyle(11, 0x1a1e24, 1); gh.moveTo(...pt(-34, 0)); gh.lineTo(...pt(14, 0)); gh.moveTo(...pt(-6, -28)); gh.lineTo(...pt(14, 0)); gh.lineTo(...pt(-6, 28)); gh.moveTo(...pt(-22, -14)); gh.lineTo(...pt(-22, 14));
+          gh.lineStyle(5, 0x9fb4c8, 1); gh.moveTo(...pt(-34, 0)); gh.lineTo(...pt(14, 0)); gh.moveTo(...pt(-6, -28)); gh.lineTo(...pt(14, 0)); gh.lineTo(...pt(-6, 28)); gh.moveTo(...pt(-22, -14)); gh.lineTo(...pt(-22, 14)); gh.lineStyle(0);
+        }
       }
       else if (z.fire) { gh.beginFill(z.crack ? 0xff7a1f : 0x9dff4a, Math.min(.45, z.t * .3)); gh.drawEllipse(z.x, z.y, z.r, z.r * .6); gh.endFill(); }
     }

@@ -41,7 +41,7 @@ const SAVE = {
     m.meta = { ...ol.meta }; for (const k in nw.meta) m.meta[k] = Math.max(nw.meta[k] || 0, ol.meta[k] || 0);
     m.wunl = { ...(ol.wunl || {}), ...(nw.wunl || {}) };
     m.mastery = this.maxMerge(ol.mastery || {}, nw.mastery || {});
-    m.cos = { own: { ...((ol.cos || {}).own || {}), ...((nw.cos || {}).own || {}) }, on: (nw.cos || {}).on || (ol.cos || {}).on || {} };
+    m.cos = { own: { ...((ol.cos || {}).own || {}), ...((nw.cos || {}).own || {}) }, on: (nw.cos || {}).on || (ol.cos || {}).on || {}, ref: { ...((ol.cos || {}).ref || {}), ...((nw.cos || {}).ref || {}) } };
     m.unlock = { ...ol.unlock, ...nw.unlock }; for (const k in ol.unlock) if (ol.unlock[k]) m.unlock[k] = true;
     m.best = Math.max(nw.best || 0, ol.best || 0);
     // зачёт по картам: по каждой берём лучшее

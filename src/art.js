@@ -75,25 +75,17 @@ const ART = {
   },
 
   skin: null,
-  // имя листа с учётом купленного костюма; перекрашенный лист делается один раз
+  // имя листа с учётом купленного костюма; листы костюма грузятся, только когда понадобились
+  asked: {},
   skinned(name) {
     const k = this.skin;
-    if (!k || !DATA.heroes[name.split('_')[0]]) return name;
-    const key = name + '~' + k.id, src = this.sheets[name];
-    if (this.sheets[key] || !src) return this.sheets[key] ? key : name;
-    const w = src.im.naturalWidth || src.im.width, [c, x] = U.canvas(w, src.fh);
-    x.drawImage(src.im, 0, 0);
-    const img = x.getImageData(0, 0, w, src.fh), p = img.data;
-    for (let i = 0; i < p.length; i += 4) {
-      if (!p[i + 3]) continue;
-      const l = (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11) / 255 * 1.5;
-      for (let j = 0; j < 3; j++) p[i + j] = p[i + j] * .3 + Math.min(255, k.col[j] * l) * .7;
-    }
-    x.putImageData(img, 0, 0);
-    const sh = { im: c, fw: src.fw, fh: src.fh, _f: null };
-    Object.defineProperty(sh, 'flash', { get() { if (!this._f) { const [o, ox] = U.canvas(w, src.fh); ox.drawImage(c, 0, 0); ox.globalCompositeOperation = 'source-atop'; ox.fillStyle = '#fff'; ox.fillRect(0, 0, w, src.fh); this._f = o; } return this._f; } });
-    this.sheets[key] = sh;
-    return key;
+    if (!k) return name;
+    const [hero, part] = name.split('_');
+    if (hero !== k.hero || (part && !['up', 'down', 'atk'].includes(part))) return name;
+    const key = hero + '_' + k.id + (part ? '_' + part : '');
+    if (this.sheets[key]) return key;
+    if (!this.asked[key]) { this.asked[key] = 1; this.loadSheet(key); }
+    return name;
   },
 
   // кадр листа: ступни в точке (sx, sy), размер S игровых пикселей

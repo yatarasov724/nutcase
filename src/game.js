@@ -79,7 +79,15 @@ let TRAIL = null, KILLFX = null;
 const COS = () => SAVE.data.cos || { own: {}, on: {} };
 function applyStyle() {
   const on = COS().on || {}, get = slot => DATA.cosmetics.find(c => c.id === on[slot] && c.slot === slot) || null;
-  ART.skin = get('skin'); TRAIL = get('trail'); KILLFX = get('kill');
+  ART.skin = get('skin_' + sel); TRAIL = get('trail'); KILLFX = get('kill');
+}
+function refundOld() {
+  const price = { gold: 8000, frost: 3000, toxic: 3000, blood: 3000 }, own = { ...COS().own }, on = { ...COS().on }, ref = { ...(COS().ref || {}) };
+  let back = 0;
+  for (const id in price) if (own[id] && !ref[id]) { back += price[id]; ref[id] = 1; delete own[id]; }
+  if (!back) return;
+  delete on.skin; NUTS += back;
+  SAVE.commit({ nuts: NUTS, cos: { own, on, ref }, spent: Math.max(0, (SAVE.data.spent || 0) - back) });
 }
 const rank = id => (SAVE.data.mastery || {})[id] || 0;
 const mastered = n => hero.m >= n;
@@ -504,6 +512,31 @@ function alliesUpdate(dt) {
 }
 
 // ---------- босс ----------
+const aim = e => Math.atan2(hero.y - e.y, hero.x - e.x);
+const mark = (x, y, r, t, extra) => HAZ.push({ press: true, x, y, r, t, life: t, ...extra });
+const BOSS_ATK = {
+  // Циклоп: луч из глаза, а вблизи топот вокруг себя
+  cyclops(e, first) {
+    if (first || Math.hypot(hero.x - e.x, hero.y - e.y) > 300) e.beam = { x: e.x, y: e.y - e.r * 2.1, a: Math.atan2(hero.y - (e.y - e.r * 2.1), hero.x - e.x), t: 1.05, fired: false };
+    else { mark(e.x, e.y, 210, .95, { dmg: 24 }); SFX.tone(90, .5, 'sawtooth', .08, .5); }
+  },
+  // Капитан льдов: бросок якоря туда и обратно или веер ледяных шипов
+  captain(e, first) {
+    const a = aim(e);
+    if (first) for (const da of e.phase === 1 ? [0] : [-.5, 0, .5]) HAZ.push({ anchor: true, x: e.x, y: e.y - 20, a: a + da, len: 460, t: 2, life: 2, wait: .65 });
+    else for (const da of e.phase === 1 ? [-.42, 0, .42] : [-.8, -.4, 0, .4, .8]) for (let i = 1; i <= 5; i++) mark(e.x + Math.cos(a + da) * i * 85, e.y + Math.sin(a + da) * i * 85, 40, .55 + i * .17, { ice: true, dmg: 16 });
+    SFX.tone(first ? 140 : 900, .3, 'square', .07, .5);
+  },
+  // Диспетчер: молнии по следам героя или кольцо тока с разрывом, в который надо встать
+  dispatcher(e, first) {
+    if (first) for (let i = 0; i < (e.phase === 1 ? 5 : 8); i++) mark(hero.x + (i ? U.rand(-150, 150) : 0), hero.y + (i ? U.rand(-120, 120) : 0), 55, .8 + i * .22, { zap: true, dmg: 17 });
+    else {
+      const gap = aim(e) + (Math.random() < .5 ? 1.2 : -1.2);
+      for (let i = 0; i < (e.phase === 1 ? 1 : 2); i++) HAZ.push({ ring: true, x: e.x, y: e.y, r: 40, gap: gap + i * 1.6, gw: .62, wait: .6 + i * .9, t: 6, life: 6 });
+      SFX.tone(1500, .4, 'sawtooth', .05, .3);
+    }
+  },
+};
 function bossUpdate(e, dt) {
   if (e.phase === 1 && e.hp < e.mh * .5) {
     e.phase = 2; e.spd *= 1.3; FX.shake(.6); SFX.boss(); banner(MAP().bossName + ' в ярости');
@@ -519,13 +552,14 @@ function bossUpdate(e, dt) {
   } else {
     e.beamT -= dt;
     if (e.beamT <= 0) {
-      e.beamT = e.phase === 1 ? 4.8 : 3.4;
-      e.beam = { x: e.x, y: e.y - e.r * 2.1, a: Math.atan2(hero.y - (e.y - e.r * 2.1), hero.x - e.x), t: 1.05, fired: false };
+      e.beamT = e.phase === 1 ? 4 : 2.9;
+      e.turn = !e.turn; // у каждого два приёма по очереди
+      (BOSS_ATK[e.type] || BOSS_ATK.cyclops)(e, e.turn);
     }
   }
   if (e.phase === 2) {
     e.summonT -= dt;
-    if (e.summonT <= 0) { e.summonT = 6; const a = Math.random() * 6.283; for (let i = 0; i < 9; i++) spawnEnemy('rat', { a: a + U.rand(-.25, .25) }); }
+    if (e.summonT <= 0) { e.summonT = 6; const a = Math.random() * 6.283, kin = { captain: 'icerat', dispatcher: 'hound' }[e.type] || 'rat'; for (let i = 0; i < (kin === 'hound' ? 5 : 9); i++) spawnEnemy(kin, { a: a + U.rand(-.25, .25) }); }
   }
   $('bossfill').style.width = Math.max(0, e.hp / e.mh * 100) + '%';
 }
@@ -602,10 +636,10 @@ function heroDown() {
 // ---------- спавн ----------
 // блэкаут: три генератора; запуск — стоять рядом, после каждого сеть остывает
 const GEN_R = 120, GEN_TIME = 12, GEN_WAIT = 45;
-let GENS = [], genWait = 0, genSpawnT = 0, genSaid = false, dimT = 0, surgeT = 8;
+let GENS = [], genWait = 0, genSpawnT = 0, genSaid = false, dimT = 0, surgeT = 8, power = 0; // power — город снова со светом
 const gensOn = () => GENS.filter(q => q.on).length;
 function resetGens() {
-  GENS = []; genWait = 0; genSpawnT = 0; genSaid = false; dimT = 0; surgeT = 8;
+  GENS = []; genWait = 0; genSpawnT = 0; genSaid = false; dimT = 0; surgeT = 8; power = 0;
   if (!MAP().gens) return;
   const a0 = Math.random() * 6.283;
   for (let i = 0; i < 3; i++) { const a = a0 + i * 2.094 + U.rand(-.3, .3), l = U.rand(800, 950), q = { type: 'generator', x: Math.cos(a) * l, y: Math.sin(a) * l, s: 0, p: 0, on: false }; ART.collide(q, 60); GENS.push(q); }
@@ -632,8 +666,13 @@ function genUpdate(dt) {
       if (n < 3) { genWait = GEN_WAIT; banner('Генератор запущен: ' + n + ' из 3'); }
     }
   }
+  // все генераторы запущены и хозяин убит: свет остаётся до конца забега
+  if (power || (bossSpawned && !boss && gensOn() === 3)) {
+    if (!power) banner('Свет вернулся в город!');
+    power = Math.min(1, power + dt / 1.2); dimT = 0;
+  }
   // босс в ярости сажает напряжение
-  if (boss && !boss.dead && boss.phase >= 2) { surgeT -= dt; if (surgeT <= 0) { surgeT = 12; dimT = 5; banner('Диспетчер гасит свет!'); FX.flash('#000', .3); } }
+  if (!power && boss && !boss.dead && boss.phase >= 2) { surgeT -= dt; if (surgeT <= 0) { surgeT = 12; dimT = 5; banner('Диспетчер гасит свет!'); FX.flash('#000', .3); } }
 }
 function drawGens(ox, oy, t) {
   if (!MAP().gens) return;
@@ -1185,8 +1224,24 @@ function update(dt) {
     if (z.press && z.t <= 0 && !z.done) {
       z.done = true;
       query(z.x, z.y, z.r + 30, e => { if (!e.boss && (e.x - z.x) ** 2 + ((e.y - z.y) / .65) ** 2 < (z.r + e.r) ** 2) damage(e, 80 + T / 3, 0, 0, { stun: 1 }); });
-      if ((hero.x - z.x) ** 2 + ((hero.y - z.y) / .65) ** 2 < (z.r + hero.r * .5) ** 2) hurtHero(16);
-      FX.burst(z.x, z.y, 26, { c: ['#8a8070', '#c8c0b0', '#ffb347'], max: 260, up: 160, s: 4 }); FX.decal(z.x, z.y, 'crack', z.r * .8, 5); FX.shake(z.bucket ? .15 : .05); SFX.slam();
+      if ((hero.x - z.x) ** 2 + ((hero.y - z.y) / .65) ** 2 < (z.r + hero.r * .5) ** 2) hurtHero(z.dmg || 16);
+      FX.burst(z.x, z.y, 26, { c: z.ice ? ['#cfefff', '#8fd8ff', '#fff'] : z.zap ? ['#fff3b0', '#ffe27a', '#fff'] : ['#8a8070', '#c8c0b0', '#ffb347'], max: 260, up: 160, s: 4, glow: !!(z.ice || z.zap) });
+      if (z.zap) BOLTS.push({ pts: [[z.x + U.rand(-30, 30), z.y - 600], [z.x + U.rand(-20, 20), z.y - 300], [z.x + U.rand(-15, 15), z.y - 120], [z.x, z.y]], t: .25, big: true });
+      else FX.decal(z.x, z.y, 'crack', z.r * .8, 5);
+      FX.shake(z.bucket ? .15 : .05); SFX.slam();
+    }
+    if (z.anchor || z.ring) {
+      if (!boss) z.t = 0;
+      else if (z.wait > 0) { z.wait -= dt; z.t = z.life; }
+      else if (z.anchor) {
+        const k = 1 - Math.max(0, z.t) / z.life, far = Math.sin(k * Math.PI) * z.len;
+        z.hx = z.x + Math.cos(z.a) * far; z.hy = z.y + Math.sin(z.a) * far;
+        if ((hero.x - z.hx) ** 2 + (hero.y - 10 - z.hy) ** 2 < (26 + hero.r) ** 2) hurtHero(24);
+      } else {
+        z.r += 250 * dt; if (z.r > 620) z.t = 0;
+        const off = Math.abs(Math.atan2(Math.sin(Math.atan2(hero.y - z.y, hero.x - z.x) - z.gap), Math.cos(Math.atan2(hero.y - z.y, hero.x - z.x) - z.gap)));
+        if (Math.abs(Math.hypot(hero.x - z.x, hero.y - z.y) - z.r) < 14 + hero.r * .4 && off > z.gw) hurtHero(20);
+      }
     }
     curKind = z.poison ? 'acid' : z.fire && z.mine ? 'fire' : null;
     if (z.trap && !z.done && (z.x - h.x) ** 2 + (z.y - h.y) ** 2 < (z.r + h.r * .6) ** 2) { z.done = true; z.t = .6; h.root = T + .9; hurtHero(8); FX.burst(z.x, z.y, 10, { c: ['#8a7a6a', '#c8c0b0'], max: 120, up: 60, s: 3 }); SFX.tone(160, .1, 'square', .08); }
@@ -1250,8 +1305,10 @@ function drawDark(ox, oy, t) {
   for (const c of CHESTS) hole(c.x - ox, c.y - oy, 90, .9);
   if (TRAIN) hole(TRAIN.x - ox, TRAIN.y - oy - 30, 260, .9);
   for (const z of HAZ) if (z.press || z.poison) hole(z.x - ox, z.y - oy, z.r * 1.4, .6);
+  d.strokeStyle = 'rgba(0,0,0,.8)'; d.lineWidth = 56; // электрическое кольцо видно и в темноте
+  for (const z of HAZ) if (z.ring) { d.beginPath(); d.arc(z.x - ox, z.y - oy, z.r, z.gap + z.gw, z.gap - z.gw + 6.283); d.stroke(); }
   d.setTransform(1, 0, 0, 1, 0, 0);
-  cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(darkC, 0, 0); cx.restore();
+  cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1 - power; cx.drawImage(darkC, 0, 0); cx.restore();
   // поезд: предупреждение и сам состав
   if (TRAIN) {
     const y = TRAIN.y - oy;
@@ -1485,8 +1542,17 @@ function stats() { return [['Время', U.fmt(T)], ['Повержено', kill
 // ---------- выбор героя ----------
 const pvC = $('pv'), pvX = pvC.getContext('2d');
 function fakeHero(id, sc) { return { id, face: 1, step: 0, moving: false, inv: 0, sqx: sc, sqy: sc, swinging: false }; }
+// портрет героя с учётом надетого костюма
+const portrait = id => {
+  const on = COS().on['skin_' + id], c = DATA.cosmetics.find(q => q.id === on && q.hero === id);
+  return 'assets/portraits/' + id + (c ? '_' + c.id : '') + '.jpg';
+};
+function refreshPortraits() {
+  for (const b of $('roster').children) b.querySelector('img').src = portrait(b.dataset.id);
+  $('hPort').src = portrait(sel);
+}
 function buildSelect() {
-  $('roster').innerHTML = Object.keys(DATA.heroes).map(id => `<button class="tile" data-id="${id}" aria-label="${DATA.heroes[id].name}"><img src="assets/portraits/${id}.jpg" alt=""><span>${DATA.heroes[id].name}</span></button>`).join('');
+  $('roster').innerHTML = Object.keys(DATA.heroes).map(id => `<button class="tile" data-id="${id}" aria-label="${DATA.heroes[id].name}"><img src="${portrait(id)}" alt=""><span>${DATA.heroes[id].name}</span></button>`).join('');
   drawPortraits(); ART.onSheet = drawPortraits; renderMaps();
   pickHero(sel);
 }
@@ -1544,7 +1610,7 @@ function pickHero(id) {
   sel = id; SAVE.commit({ hero: id });
   const d = DATA.heroes[id], w = DATA.weapons[d.weapon];
   for (const b of $('roster').children) b.classList.toggle('on', b.dataset.id === id);
-  $('hPort').src = 'assets/portraits/' + id + '.jpg';
+  $('hPort').src = portrait(id);
   $('hName').textContent = d.name; $('hTitle').textContent = d.title + ' · ' + d.role;
   fillInfo(id);
   requestAnimationFrame(fitInfo);
@@ -1836,23 +1902,71 @@ const buyBtn = (attr, c) => `<button class="btn2 buy" ${attr} ${NUTS < c ? 'data
 function masteryHTML() {
   return Object.keys(DATA.heroes).sort((a, b) => (b === sel) - (a === sel)).map(id => {
     const have = rank(id);
-    return `<div class="shead"><img src="assets/portraits/${id}.jpg" alt="" onerror="this.remove()"><span>${DATA.heroes[id].name}</span></div>` + DATA.mastery[id].map(([name, desc], i) =>
+    return `<section class="mhero"><div class="shead"><img src="${portrait(id)}" alt="" onerror="this.remove()"><span>${DATA.heroes[id].name}</span></div><div class="mrow">` + DATA.mastery[id].map(([name, desc], i) =>
       `<div class="shopRow plain${i > have ? ' off' : ''}"><div><b>${name}</b><p>${desc}</p></div>` +
-      (i < have ? '<em>Куплено</em>' : i === have ? buyBtn(`data-ms="${id}"`, DATA.masteryCost[i]) : '<em>После предыдущей</em>') + '</div>').join('');
+      (i < have ? '<em>Куплено</em>' : i === have ? buyBtn(`data-ms="${id}"`, DATA.masteryCost[i]) : '<em>После предыдущей</em>') + '</div>').join('') + '</div></section>';
   }).join('');
 }
 function cosmeticsHTML() {
   const { own, on } = COS();
-  return [['skin', 'Костюм'], ['trail', 'След при беге'], ['kill', 'Эффект убийства']].map(([slot, title]) =>
-    `<div class="shead"><span>${title}</span></div>` + DATA.cosmetics.filter(c => c.slot === slot).map(c =>
-      `<div class="shopRow plain"><div><b>${c.name}</b><p><i style="display:inline-block;width:46px;height:8px;background:linear-gradient(90deg,${c.col ? `rgb(${c.col}),#222` : c.cols.join(',')})"></i></p></div>` +
-      (!own[c.id] ? buyBtn(`data-cos="${c.id}"`, c.cost) : `<button class="btn2 buy" data-cos="${c.id}">${on[slot] === c.id ? 'Снять' : 'Надеть'}</button>`) + '</div>').join('')).join('');
+  const card = c => `<div class="ccard${on[c.slot] === c.id ? ' worn' : ''}">` + (c.hero ? `<img class="cport" src="assets/portraits/${c.hero}_${c.id}.jpg" alt="">` : '') + `<canvas data-prev="${c.id}"></canvas><b>${c.name}</b>` +
+    (c.hero ? `<small>${DATA.heroes[c.hero].name}</small>` : '') + `<p>${c.desc}</p>` +
+    (!own[c.id] ? buyBtn(`data-cos="${c.id}"`, c.cost) : `<button class="btn2 buy" data-cos="${c.id}">${on[c.slot] === c.id ? 'Снять' : 'Надеть'}</button>`) + '</div>';
+  const group = (title, list) => `<div class="shead"><span>${title}</span></div><div class="cgrid">${list.map(card).join('')}</div>`;
+  const skins = DATA.cosmetics.filter(c => c.hero).sort((a, b) => (b.hero === sel) - (a.hero === sel));
+  return '<p class="hint">Только красота: урон и здоровье не меняются. Костюм меняет героя в забеге и его портрет</p>' +
+    group('Костюмы героев', skins) + group('След при беге', DATA.cosmetics.filter(c => c.slot === 'trail')) + group('Эффект убийства', DATA.cosmetics.filter(c => c.slot === 'kill'));
+}
+// живые превью: что именно изменится на выбранном сейчас герое
+let prevRaf = 0;
+const prevParts = new Map();
+function drawPreviews(now) {
+  prevRaf = 0;
+  if (shopTab !== 'cs' || !$('shop').classList.contains('on')) { prevParts.clear(); return; }
+  const t = now / 1000, keep = DATA.cosmetics.find(q => q.id === COS().on['skin_' + sel] && q.hero === sel) || null;
+  for (const cv of $('shopList').querySelectorAll('canvas[data-prev]')) {
+    const box = cv.getBoundingClientRect();
+    if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
+    const w = Math.round(box.width), ht = Math.round(box.height), dpr = Math.min(2, devicePixelRatio || 1);
+    if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = ht * dpr; }
+    const x = cv.getContext('2d'), c = DATA.cosmetics.find(q => q.id === cv.dataset.prev), S = ART.SIZE[sel] * .95, f = (t * 7 | 0) % 4, floor = ht - 10;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, ht);
+    const st = prevParts.get(c.id) || { p: [], last: t, acc: 0 }; prevParts.set(c.id, st);
+    const dt = Math.min(.05, t - st.last); st.last = t;
+    const spray = (px, py, n, up, side) => { for (let i = 0; i < n; i++) st.p.push({ x: px + U.rand(-5, 5), y: py, vx: U.rand(-side, side), vy: -U.rand(up * .3, up), life: U.rand(.5, .9), age: 0, col: U.pick(c.cols) }); };
+    if (c.hero) {
+      // слева обычный герой, справа в костюме; по очереди: вбок, на нас, от нас, удар
+      const view = ['', '_down', '_up', '_atk'][(t / 2 | 0) % 4], name = c.hero + view, hs = ART.SIZE[c.hero] * .95;
+      const fr = view === '_atk' ? (t * 5 | 0) % 4 : f;
+      ART.skin = null; ART.frame(x, name, fr, w * .27, floor - 8, hs);
+      ART.skin = c; ART.frame(x, name, fr, w * .73, floor - 8, hs);
+      x.fillStyle = '#8d8676'; x.font = "700 12px 'PT Sans',sans-serif"; x.textAlign = 'center'; x.fillText('→', w / 2, ht / 2);
+      x.font = "10px 'PT Sans',sans-serif"; x.fillText(I18N.tr('обычный'), w * .27, ht - 3); x.fillText(I18N.tr('в костюме'), w * .73, ht - 3);
+    } else if (c.slot === 'trail') {
+      ART.skin = keep;
+      st.acc += dt * 30; while (st.acc >= 1) { st.acc--; spray(w * .58, floor - 2, 1, 34, 8); }
+      for (const p of st.p) p.vx -= 160 * dt;  // герой бежит вправо, след уезжает назад
+      ART.frame(x, sel, f, w * .66, floor, S);
+    } else {
+      ART.skin = keep;
+      const cycle = (t % 1.6) / 1.6;
+      if (cycle < .5) ART.frame(x, 'gul', f, w / 2, floor, 62, -1, cycle > .42);
+      else if (!st.boom) { spray(w / 2, floor - 30, 18, 150, 90); st.boom = true; }
+      if (cycle < .5) st.boom = false;
+    }
+    st.p = st.p.filter(p => (p.age += dt) < p.life);
+    for (const p of st.p) { if (c.slot === 'kill') p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; x.globalAlpha = 1 - p.age / p.life; x.fillStyle = p.col; x.beginPath(); x.arc(p.x, p.y, 2.6, 0, 7); x.fill(); }
+    x.globalAlpha = 1;
+  }
+  ART.skin = keep;
+  prevRaf = requestAnimationFrame(drawPreviews);
 }
 function renderShop() {
   updNuts();
   for (const b of $('shopTabs').children) b.classList.toggle('on', b.dataset.t === shopTab);
   $('shopReset').style.display = shopTab === 'up' ? '' : 'none';
-  if (shopTab !== 'up') { $('shopList').innerHTML = shopTab === 'ms' ? masteryHTML() : cosmeticsHTML(); return; }
+  $('shopList').classList.toggle('grouped', shopTab !== 'up');
+  if (shopTab !== 'up') { $('shopList').innerHTML = shopTab === 'ms' ? masteryHTML() : cosmeticsHTML(); if (shopTab === 'cs' && !prevRaf) prevRaf = requestAnimationFrame(drawPreviews); return; }
   $('shopList').innerHTML = DATA.meta.map(m => {
     const l = ML(m.id), maxed = l >= m.max, c = maxed ? 0 : COST(m, l);
     const pips = Array.from({ length: m.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('');
@@ -1874,7 +1988,7 @@ $('shopList').addEventListener('click', e => {
     const it = DATA.cosmetics.find(x => x.id === b.dataset.cos), own = { ...COS().own }, on = { ...COS().on };
     if (!own[it.id]) { if (NUTS < it.cost) return poor(); own[it.id] = 1; on[it.slot] = it.id; pay(it.cost, { cos: { own, on } }); }
     else { on[it.slot] = on[it.slot] === it.id ? '' : it.id; SAVE.commit({ cos: { own, on } }); SFX.ui(); }
-    applyStyle(); renderShop(); return;
+    applyStyle(); refreshPortraits(); renderShop(); return;
   }
   const m = DATA.meta.find(x => x.id === b.dataset.id), l = ML(m.id), c = COST(m, l);
   if (l >= m.max) return;
@@ -1882,6 +1996,7 @@ $('shopList').addEventListener('click', e => {
   NUTS -= c; META[m.id] = l + 1; SAVE.commit({ nuts: NUTS, meta: META, spent: (SAVE.data.spent || 0) + c }); SFX.init(); SFX.ui(); renderShop();
 });
 $('shopTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; shopTab = b.dataset.t; SFX.ui(); renderShop(); };
+refundOld();
 applyStyle();
 $('shopBtn').onclick = () => { hide('menu'); renderShop(); show('shop'); };
 $('shopBack').onclick = () => { hide('shop'); show('menu'); updNuts(); };
@@ -1932,7 +2047,7 @@ if (SD.mus === 0) MUSIC.on = false; syncSet();
 window.ICON = ICON;
 resize();
 // заставка: подгружаем всё и ждём касания (заодно включается звук на iPhone)
-const EXTRA = [...Object.keys(DATA.heroes).map(h => 'assets/portraits/' + h + '.jpg'), ...[...ICON_PNG].map(k => 'assets/icons/' + k + '.png')];
+const EXTRA = [...Object.keys(DATA.heroes).map(h => 'assets/portraits/' + h + '.jpg'), ...DATA.cosmetics.filter(c => c.hero).map(c => 'assets/portraits/' + c.hero + '_' + c.id + '.jpg'), ...[...ICON_PNG].map(k => 'assets/icons/' + k + '.png')];
 EXTRA.forEach(src => { const im = LOAD.track(new Image()); im.src = src; });
 let fontsOk = !document.fonts; if (document.fonts) document.fonts.ready.then(() => { fontsOk = true; splashTick(); });
 function splashTick() {

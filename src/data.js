@@ -163,16 +163,17 @@ const DATA = {
   },
   // внешний вид: только красота, силы не добавляет
   cosmetics: [
-    { id: 'gold',     slot: 'skin',  name: 'Золотой костюм',    cost: 8000, col: [255, 205, 80] },
-    { id: 'frost',    slot: 'skin',  name: 'Ледяной костюм',    cost: 3000, col: [140, 200, 255] },
-    { id: 'toxic',    slot: 'skin',  name: 'Ядовитый костюм',   cost: 3000, col: [150, 255, 90] },
-    { id: 'blood',    slot: 'skin',  name: 'Багровый костюм',   cost: 3000, col: [255, 90, 80] },
-    { id: 'sparks',   slot: 'trail', name: 'Огненный след',     cost: 2000, cols: ['#ffb347', '#ff6a1f', '#ffe08a'] },
-    { id: 'snow',     slot: 'trail', name: 'Снежный след',      cost: 2000, cols: ['#ffffff', '#bfe4ff'] },
-    { id: 'slime',    slot: 'trail', name: 'Кислотный след',    cost: 2000, cols: ['#9dff4a', '#d6ff3a'] },
-    { id: 'confetti', slot: 'kill',  name: 'Конфетти',          cost: 2500, cols: ['#ff5ab0', '#ffd23a', '#5fb8ff', '#7dff8a'] },
-    { id: 'bolts',    slot: 'kill',  name: 'Искры тока',        cost: 2500, cols: ['#e8f8ff', '#7ad8ff'] },
-    { id: 'coins',    slot: 'kill',  name: 'Звон монет',        cost: 2500, cols: ['#ffd23a', '#fff1a8'] },
+    { id: 'pirate', slot: 'skin_baryga', hero: 'baryga', name: 'Пират-торговец', desc: 'Треуголка с пером, алый камзол и повязка на глазу', cost: 5000 },
+    { id: 'knight', slot: 'skin_bulldozer', hero: 'bulldozer', name: 'Рыцарь из металлолома', desc: 'Рогатый шлем, латы из кусков машин и синяя накидка', cost: 5000 },
+    { id: 'doctor', slot: 'skin_acid', hero: 'acid', name: 'Чумной доктор', desc: 'Шляпа, клювастая маска и чёрный плащ с лиловой подкладкой', cost: 5000 },
+    { id: 'ninja', slot: 'skin_soyka', hero: 'soyka', name: 'Ниндзя пустошей', desc: 'Тёмный капюшон, алый шарф и клинок за спиной', cost: 5000 },
+    { id: 'cosmo', slot: 'skin_tesla', hero: 'tesla', name: 'Космонавт', desc: 'Залатанный оранжевый скафандр и железные перчатки', cost: 5000 },
+    { id: 'sparks', desc: 'Пока бежишь, за героем тянутся огненные искры',   slot: 'trail', name: 'Огненный след',     cost: 2000, cols: ['#ffb347', '#ff6a1f', '#ffe08a'] },
+    { id: 'snow', desc: 'Пока бежишь, за героем кружат снежинки',     slot: 'trail', name: 'Снежный след',      cost: 2000, cols: ['#ffffff', '#bfe4ff'] },
+    { id: 'slime', desc: 'Пока бежишь, за героем остаются кислотные брызги',    slot: 'trail', name: 'Кислотный след',    cost: 2000, cols: ['#9dff4a', '#d6ff3a'] },
+    { id: 'confetti', desc: 'Убитые мутанты взрываются разноцветным конфетти', slot: 'kill',  name: 'Конфетти',          cost: 2500, cols: ['#ff5ab0', '#ffd23a', '#5fb8ff', '#7dff8a'] },
+    { id: 'bolts', desc: 'Убитые мутанты искрят голубым током',    slot: 'kill',  name: 'Искры тока',        cost: 2500, cols: ['#e8f8ff', '#7ad8ff'] },
+    { id: 'coins', desc: 'Из убитых мутантов летят золотые блёстки. Гаек это не добавляет',    slot: 'kill',  name: 'Звон монет',        cost: 2500, cols: ['#ffd23a', '#fff1a8'] },
   ],
 
   // контракты: задания между забегами, за них — гайки
