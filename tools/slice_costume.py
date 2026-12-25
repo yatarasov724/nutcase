@@ -1,11 +1,12 @@
 """Режет лист костюма 4×4 (вбок, на нас, от нас, удар) в четыре листа игры с теми же высотами кадра, что у героя.
-   python3 tools/slice_costume.py вход.png герой костюм"""
+   python3 tools/slice_costume.py вход.png герой костюм [walk — вход это один ряд боковой ходьбы | du — два ряда: на нас и от нас]"""
 import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
 src, hero, skin = sys.argv[1:4]
+mode = sys.argv[4] if len(sys.argv) > 4 else ''
 a = np.array(Image.open(src).convert('RGBA'))
 a[a[..., 3] < 24] = 0
 
@@ -45,12 +46,13 @@ def height_part(path):
     return np.median(hs) / H, H
 
 part, _ = height_part(f'assets/sprites/{hero}.png')
-r = cuts((a[..., 3] > 0).sum(1))
-rows = [split_row(a[r[k]:r[k + 1]]) for k in range(4)]
+bands = {'walk': 1, 'du': 2, '': 4}[mode]
+r = [0, a.shape[0]] if bands == 1 else cuts((a[..., 3] > 0).sum(1), bands)
+rows = [split_row(a[r[k]:r[k + 1]]) for k in range(len(r) - 1)]
 ref = np.median([g.shape[0] for g in rows[0]])  # рост по боковой ходьбе: один масштаб на все ряды
-for row, suffix in zip(rows, ['', '_down', '_up', '_atk']):
+for row, suffix in zip(rows, ['_down', '_up'] if mode == 'du' else ['', '_down', '_up', '_atk']):
     _, fh = height_part(f'assets/sprites/{hero}{suffix}.png')
-    scale = part * fh / ref
+    scale = part * fh / (np.median([g.shape[0] for g in row]) if mode == 'du' else ref)
     frames = []
     for g in row:
         f = Image.fromarray(g)
