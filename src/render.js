@@ -36,7 +36,7 @@ const R = {
     this.T.pick = {};
     const tx = k => PIXI.Texture.from('assets/icons/' + k + '.png');
     for (const k of ['heal', 'speed', 'rage', 'magnet', 'bomb']) this.T.pick[k] = tx('p_' + k);
-    this.T.sawBig = tx('runes'); this.T.mine = tx('mines'); this.T.nut = tx('gold'); this.T.gem1 = this.T.gem2 = this.T.gem5 = tx('gem1'); this.gemHue(); this.T.gem40 = tx('gem40'); this.T.crate = tx('chest');
+    this.T.sawBig = tx('runes'); this.T.drone = tx('drone'); this.T.hook = tx('hook'); this.T.mine = tx('mines'); this.T.nut = tx('gold'); this.T.gem1 = this.T.gem2 = this.T.gem5 = tx('gem1'); this.gemHue(); this.T.gem40 = tx('gem40'); this.T.crate = tx('chest');
     this.propTex = {}; this.frameTex = {}; this.chunkSpr = new Map();
     this.pools = {};
     this.bloom = new PIXI.filters.AdvancedBloomFilter({ threshold: .72, bloomScale: .45, brightness: 1, blur: 4, quality: 4 });
@@ -308,6 +308,11 @@ const R = {
       if (p.k === 'sickle') { const s = this.get(pw); s.texture = this.T.boomer; s.scale.set(p.evo ? .62 : .5); if (p.evo) s.tint = 0xffe08a; s.position.set(p.x, p.y - 6); s.rotation = p.rot; }
       else if (p.k === 'mine') { const s = this.get(pw); s.texture = this.T.mine; const bl = p.arm > 0 ? 1 : .95 + Math.sin(t * 10) * .05; s.scale.set(30 / 192 * bl); s.position.set(p.x, p.y); if (p.evo) s.tint = 0xffe08a; }
       else if (p.k === 'flask') { const s = this.get(pw); s.texture = this.T.flask; s.scale.set(.5); s.position.set(p.x, p.y - p.z); s.rotation = p.rot; }
+      else if (p.k === 'hook') {
+        const len = p.len * Math.min(1, (.28 - p.t) / .1);
+        const s = this.get(pw); s.texture = this.T.hook; s.scale.set(38 / 128); if (p.evo) s.tint = 0xffd770; s.position.set(p.x + Math.cos(p.a) * len, p.y + Math.sin(p.a) * len); s.rotation = p.a + Math.PI * .25;
+      }
+      else if ((p.k === 'arrow' && p.nail) || p.k === 'tracer') continue;   // рисуются линиями ниже
       else if (p.k === 'arrow' && p.bullet) { const s = this.get(pw); s.texture = this.T.px; s.tint = p.evo ? 0xffc83a : 0xfff2b0; s.scale.set(p.evo ? 12 : 9, p.evo ? 1.8 : 1.1); if (p.evo && Math.random() < .5) FX.parts.push({ x: p.x, y: p.y, z: 22, vx: 0, vy: 0, vz: 0, t: .25, life: .25, c: '#ffd23a', s: 2.5, glow: true, grav: 0, drag: 0 }); s.position.set(p.x - Math.cos(p.a) * 14, p.y - Math.sin(p.a) * 14); s.rotation = p.a; }
       else if (p.k === 'arrow') { const s = this.get(pw); s.texture = this.T.arrow; s.scale.set(.5); s.position.set(p.x, p.y); s.rotation = p.a; if (p.evo) { s.tint = 0xffe08a; if (Math.random() < .6) FX.parts.push({ x: p.x, y: p.y, z: 0, vx: 0, vy: 0, vz: 0, t: .3, life: .3, c: '#ffd23a', s: 2.5, glow: true, grav: 0, drag: 0 }); } }
     }
@@ -320,6 +325,24 @@ const R = {
     for (const e of E) if (e.stun > 0 && vis(e.x, e.y, 40)) { gf.beginFill(0xffe08a); for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; gf.drawRect(e.x + Math.cos(a) * 10 - 1.5, e.y - e.r * 2.4 + Math.sin(a) * 3, 3, 3); } gf.endFill(); }
 
     // молнии и луч
+    if (W8.drone?.pts) for (const [px, py] of W8.drone.pts) { const s = this.get(pw); s.texture = this.T.drone; s.scale.set(34 / 128); if (W8.drone.evo) s.tint = 0xffd770; s.position.set(px, py + Math.sin(t * 7 + px) * 2); s.rotation = Math.sin(t * 5) * .08; }
+    for (const p of PR) {
+      if (p.k === 'arrow' && p.nail) {   // гвоздь: стержень и шляпка
+        const c = Math.cos(p.a), s = Math.sin(p.a);
+        ga.lineStyle(4, 0x231a12, .9); ga.moveTo(p.x - c * 9, p.y - s * 9); ga.lineTo(p.x + c * 7, p.y + s * 7);
+        ga.lineStyle(2, p.evo ? 0xffd23a : 0xe8e2d4, 1); ga.moveTo(p.x - c * 8, p.y - s * 8); ga.lineTo(p.x + c * 7, p.y + s * 7);
+        ga.lineStyle(3, p.evo ? 0xffd23a : 0xc8c0b0, 1); ga.moveTo(p.x - c * 8 - s * 3, p.y - s * 8 + c * 3); ga.lineTo(p.x - c * 8 + s * 3, p.y - s * 8 - c * 3);
+      } else if (p.k === 'hook') {   // цепь: звенья вдоль броска
+        const len = p.len * Math.min(1, (.28 - p.t) / .1), c = Math.cos(p.a), s = Math.sin(p.a);
+        for (let q = 12; q < len - 14; q += 9) {
+          const flat = (q / 9 | 0) % 2, x = p.x + c * q, y = p.y + s * q;
+          ga.lineStyle(flat ? 5 : 8, 0x1c130c, .95); ga.moveTo(x - c * 4, y - s * 4); ga.lineTo(x + c * 4, y + s * 4);
+          ga.lineStyle(flat ? 2 : 4, p.evo ? 0xffd770 : 0xa8896a, 1); ga.moveTo(x - c * 3, y - s * 3); ga.lineTo(x + c * 3, y + s * 3);
+        }
+      } else if (p.k === 'tracer') {   // очередь квадрокоптера
+        ga.lineStyle(2, p.evo ? 0xffd23a : 0x9fe8ff, Math.min(1, p.t / .06)); ga.moveTo(p.x, p.y); ga.lineTo(p.x2, p.y2);
+      }
+    }
     for (const b of BOLTS) {
       for (const [w, c, al] of b.evo ? [[16, 0xb878ff, .5], [8, 0xffd23a, .55], [3.5, 0xfffbe0, 1]] : [[b.big ? 14 : 8, 0x78b4ff, .45], [b.big ? 4 : 2.5, 0xf0f8ff, 1]]) {
         ga.lineStyle(w, c, al);

@@ -21,6 +21,10 @@ const I18N = (() => {
       staff: { name: 'Zapper', base: 'Lightning jumps between enemies', up: '+jumps, stronger charge' },
       flamer: { name: 'Blowtorch', base: 'A jet of fire that sets enemies ablaze', up: 'Longer jet, hotter flame' },
       mines: { name: 'Mines', base: 'Drops mines that blow up an area', up: '+1 mine, bigger blast' },
+      nailer: { name: 'Nail Gun', base: 'A fan of nails ahead; aims itself when you stand', up: 'Faster, more nails' },
+      drone: { name: 'Quadcopter', base: 'Hovers above you and shoots on its own', up: 'Faster and harder' },
+      hook: { name: 'Hook', base: 'Hits in a line and drags mutants in', up: 'Longer chain, harder hit' },
+      cryo: { name: 'Cryo Gun', base: 'A frost wave: hurts and slows', up: 'Wider wave, longer chill' },
     },
     passives: {
       shkura: { name: 'Armor Plates', desc: '+1 armor: every hit on you is weaker' },
@@ -33,6 +37,10 @@ const I18N = (() => {
       canister: { name: 'Jerrycan', desc: 'All weapons reload 8% faster' },
       scope: { name: 'Scope', desc: '+8% crit chance (crits deal double damage)' },
       spikes: { name: 'Spikes', desc: 'Mutants that touch you get hurt' },
+      spring: { name: 'Spring', desc: 'Hits knock mutants 20% farther' },
+      notes: { name: 'Notebook', desc: '+8% XP' },
+      leech: { name: 'Leech', desc: '+4% chance to restore 2 health per kill' },
+      thermos: { name: 'Thermos', desc: 'Slows, burns and puddles last 15% longer' },
     },
     evolutions: {
       mace: { name: 'Seismic Hammer', desc: 'Every hit sends a shockwave and stuns' },
@@ -44,6 +52,10 @@ const I18N = (() => {
       bell: { name: 'Sonic Boom', desc: 'Double damage, stuns, heals you 5 per wave' },
       flamer: { name: 'Napalm', desc: 'Jet twice as long, +40% damage, leaves burning puddles' },
       mines: { name: 'Minefield', desc: '+3 mines at once, wider blast, +25% damage, stuns' },
+      nailer: { name: 'Nailstorm', desc: 'Nails fly every way and go right through' },
+      drone: { name: 'Squadron', desc: 'Three quadcopters instead of one, hitting harder' },
+      hook: { name: 'Reaper', desc: 'Three hooks at once, each hit may heal' },
+      cryo: { name: 'Permafrost', desc: 'Wider, meaner wave that freezes mutants solid' },
       revolver: { name: 'Six-Shooter', desc: 'Hits three enemies at once, bullets ricochet, +50% damage' },
     },
     pickups: {
@@ -92,7 +104,7 @@ const I18N = (() => {
     'Новый рекорд': 'New record', 'Его дожали': 'They got him', 'Её дожали': 'They got her',
     'Время': 'Time', 'Повержено': 'Kills', 'Уровень': 'Level', 'Гайки в копилку': 'Nuts banked',
     'Здоровье': 'Health', 'Скорость': 'Speed', 'Оружие': 'Weapon', 'Талант': 'Talent', 'Ульта': 'Ultimate', 'Случайное': 'Random', 'Каждый забег — новое оружие': 'A new weapon every run',
-    'Собрал!': 'Built it!', 'Что внутри': 'What’s inside', 'Максимум': 'Maxed', 'Купить': 'Buy', 'Назад': 'Back', 'Гайки': 'Nuts',
+    'Собрал!': 'Built it!', 'Что внутри': 'What’s inside', 'Улучшение 1 из 2': 'Upgrade 1 of 2', 'Улучшение 2 из 2': 'Upgrade 2 of 2', 'Выбери суперорудие': 'Pick a super weapon', 'Максимум': 'Maxed', 'Купить': 'Buy', 'Назад': 'Back', 'Гайки': 'Nuts',
     'Всё собрано': 'All collected', 'Горсть гаек': 'Handful of nuts', 'Полное исцеление': 'Full heal', 'Живая вода': 'Living water',
     'Второй шанс': 'Second chance', 'Выгодная сделка: вдвойне': 'Good deal: doubled', 'Механик врубил прессы': 'The Mechanic fired up the presses',
     'Механик сорвался: тревога до конца': 'The Mechanic snapped: alarm till the end', 'Тревога! Мутанты рвутся быстрее': 'Alarm! Mutants are rushing faster',
@@ -129,14 +141,14 @@ const I18N = (() => {
     'Ульта снизу сработает сама, когда зарядится': 'Your ultimate fires by itself once charged',
     'Вперёд': 'Next', 'Эта карта пока закрыта': 'This map is still locked',
     'есть': 'got it', 'нет': 'none', 'Пара к твоему!': 'Pairs with yours!', 'Суперорудие: прокачай оружие до 8, возьми его пару и подбери ящик с большого мутанта': 'Super weapon: get a weapon to 8, take its pair, then grab a big mutant’s crate',
-    'Бери новое оружие, когда растёт уровень: всего до пяти': 'Take new weapons when you level up: five at most', 'Прокачай оружие до 8 и возьми его пару из этого списка': 'Get a weapon to 8 and take its pair from this list',
+    'Бери новое оружие, когда растёт уровень: всего до четырёх': 'Take new weapons when you level up: four at most', 'В этом забеге только эти пары: в следующем будут другие': 'Only these pairs this run: the next one brings others', 'В каждом забеге свои шесть пар из этого списка': 'Every run draws six pairs from this list', 'Прокачай оружие до 8 и возьми его пару из этого списка': 'Get a weapon to 8 and take its pair from this list',
     'Победи большого мутанта и подбери ящик: оружие станет суперорудием': 'Beat a big mutant and grab the crate: the weapon becomes a super weapon', 'Прокачивай оружие и бери его пару: получится суперорудие': 'Upgrade a weapon and take its pair to make a super weapon',
     'Таблицы': 'Ranks', 'По картам': 'By map', 'Забег дня': 'Daily run', 'Таблица карты': 'Map ranks', 'Мутанты за один обычный забег, лучший результат за всё время': 'Mutants in one normal run, all-time best',
     'Сыграй на этой карте, и твой результат появится здесь': 'Play this map and your score will show up here', 'Впиши ник и сыграй на этой карте, чтобы попасть в таблицу': 'Enter a name and play this map to get on the board',
     'Вылазок': 'Runs', 'Боссов повержено': 'Bosses beaten', 'Мутантов': 'Mutants', 'Время в бою': 'Time in battle', 'Лучшее время': 'Best time',
     'Больше всего за вылазку': 'Most kills in a run', 'Лучший уровень': 'Best level', 'Суперорудий собрано': 'Superweapons built', 'Гаек заработано': 'Nuts earned', 'Гаек в копилке': 'Nuts banked',
   };
-  const KN = { 'дробящее': 'blunt', 'режущее': 'cutting', 'колющее': 'piercing', 'огонь': 'fire', 'кислота': 'acid', 'ток': 'shock', 'взрыв': 'blast' };
+  const KN = { 'дробящее': 'blunt', 'режущее': 'cutting', 'колющее': 'piercing', 'огонь': 'fire', 'кислота': 'acid', 'ток': 'shock', 'взрыв': 'blast', 'холод': 'cold' };
   const kn = s => s.split(', ').map(x => KN[x] || x).join(', ');
   // шаблоны со вставками
   const PAT = [
