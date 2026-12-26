@@ -2220,6 +2220,7 @@ function splashTick() {
   if (!$('splash')) return;
   const p = Math.min(1, LOAD.p * (fontsOk ? 1 : .95)), done = LOAD.done >= LOAD.total && fontsOk;
   $('ldBar').style.width = (p * 100).toFixed(1) + '%';
+  $('ver').textContent = 'v ' + DATA.version;
   $('ldTxt').textContent = done ? 'Готово' : 'Загружаем пригород… ' + Math.round(p * 100) + '%';
   if (window.__rzhErr && window.__rzhErr.length) __rzhShow();
   if (done && !$('splash').classList.contains('ready')) { $('splash').classList.add('ready'); $('playBtn').disabled = false; }

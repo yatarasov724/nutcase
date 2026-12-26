@@ -89,7 +89,7 @@ const I18N = (() => {
   // интерфейс: точные строки
   const UI = {
     'Пять чудиков, куча самодельного железа и очень много мутантов.': 'Five oddballs, a pile of homemade hardware and way too many mutants.',
-    'героев': 'heroes', 'видов оружия': 'weapons', 'суперорудий': 'superweapons', 'карты': 'maps',
+    'героев': 'heroes', 'видов оружия': 'weapons', 'суперорудий': 'superweapons', 'карты': 'maps', 'карт': 'maps',
     'Смазываем петли…': 'Oiling the hinges…', 'Готово': 'Ready', 'Погнали': 'Let’s go',
     'Веди пальцем — герой пойдёт следом. На компьютере — WASD': 'Drag your finger and the hero follows. On a computer — WASD',
     'Куда идём': 'Where to', 'Выходим': 'Head out', 'Мастерская': 'Workshop', 'Заказы': 'Jobs', 'Рецепты': 'Recipes', 'Журнал': 'Log', 'Настройки': 'Settings',
