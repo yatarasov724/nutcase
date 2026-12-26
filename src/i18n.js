@@ -24,7 +24,7 @@ const I18N = (() => {
       nailer: { name: 'Nail Gun', base: 'A fan of nails ahead; aims itself when you stand', up: 'Faster, more nails' },
       drone: { name: 'Quadcopter', base: 'Hovers above you and shoots on its own', up: 'Faster and harder' },
       hook: { name: 'Hook', base: 'Hits in a line and drags mutants in', up: 'Longer chain, harder hit' },
-      cryo: { name: 'Cryo Gun', base: 'A frost wave: hurts and slows', up: 'Wider wave, longer chill' },
+      cryo: { name: 'Cryo Gun', base: 'An ice charge into the crowd: freezes mutants solid', up: 'Bigger blast, longer freeze' },
     },
     passives: {
       shkura: { name: 'Armor Plates', desc: '+1 armor: every hit on you is weaker' },
@@ -55,7 +55,7 @@ const I18N = (() => {
       nailer: { name: 'Nailstorm', desc: 'Nails fly every way and go right through' },
       drone: { name: 'Squadron', desc: 'Three quadcopters instead of one, hitting harder' },
       hook: { name: 'Reaper', desc: 'Three hooks at once, each hit may heal' },
-      cryo: { name: 'Permafrost', desc: 'Wider, meaner wave that freezes mutants solid' },
+      cryo: { name: 'Permafrost', desc: 'Two ice charges at once, bigger blast, longer freeze' },
       revolver: { name: 'Six-Shooter', desc: 'Hits three enemies at once, bullets ricochet, +50% damage' },
     },
     pickups: {

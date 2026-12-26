@@ -267,6 +267,7 @@ const R = {
       s.zIndex = e.y;
       if (e.rise > 0) { const q = 1 - e.rise / .9; s.scale.y *= q; s.alpha = .4 + q * .6; }
       if (e.charm > 0) s.tint = 0xffd0f0;
+      if (e.ice && e.stun > 0) s.tint = 0x7cc8ff;   // вмёрз в лёд
     }
     this.end(pe);
     const ph = this.begin('hero', this.ents, this.T.px);
@@ -322,7 +323,11 @@ const R = {
       gf.lineStyle(r.w * (1 - kk) + 1, c, (1 - kk) * .9); gf.drawEllipse(r.x, r.y, rad, rad * .72);
     }
     gf.lineStyle(0);
-    for (const e of E) if (e.stun > 0 && vis(e.x, e.y, 40)) { gf.beginFill(0xffe08a); for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; gf.drawRect(e.x + Math.cos(a) * 10 - 1.5, e.y - e.r * 2.4 + Math.sin(a) * 3, 3, 3); } gf.endFill(); }
+    for (const e of E) if (e.ice && e.stun > 0 && vis(e.x, e.y, 40)) {   // ледяная глыба вокруг замёрзшего
+      const w = e.r * 1.25, top = e.y - e.r * 2.5, bot = e.y + e.r * .6, q = [e.x - w, bot, e.x - w * 1.05, e.y - e.r, e.x - w * .35, top, e.x + w * .45, top + e.r * .35, e.x + w * 1.05, e.y - e.r * .7, e.x + w * .85, bot];
+      gf.lineStyle(2, 0xeaffff, .9); gf.beginFill(0x8fd8ff, .34); gf.drawPolygon(q); gf.endFill(); gf.lineStyle(2, 0xffffff, .8); gf.moveTo(e.x - w * .6, e.y - e.r * .4); gf.lineTo(e.x - w * .25, top + e.r * .5); gf.lineStyle(0);
+    }
+    for (const e of E) if (!e.ice && e.stun > 0 && vis(e.x, e.y, 40)) { gf.beginFill(0xffe08a); for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; gf.drawRect(e.x + Math.cos(a) * 10 - 1.5, e.y - e.r * 2.4 + Math.sin(a) * 3, 3, 3); } gf.endFill(); }
 
     // молнии и луч
     if (W8.drone?.pts) for (const [px, py] of W8.drone.pts) { const s = this.get(pw); s.texture = this.T.drone; s.scale.set(34 / 128); if (W8.drone.evo) s.tint = 0xffd770; s.position.set(px, py + Math.sin(t * 7 + px) * 2); s.rotation = Math.sin(t * 5) * .08; }
@@ -339,6 +344,17 @@ const R = {
           ga.lineStyle(flat ? 5 : 8, 0x1c130c, .95); ga.moveTo(x - c * 4, y - s * 4); ga.lineTo(x + c * 4, y + s * 4);
           ga.lineStyle(flat ? 2 : 4, p.evo ? 0xffd770 : 0xa8896a, 1); ga.moveTo(x - c * 3, y - s * 3); ga.lineTo(x + c * 3, y + s * 3);
         }
+      } else if (p.k === 'ice') {   // заряд долетел, из земли выросли кристаллы
+        const fade = Math.min(1, p.t / .25), grow = Math.min(1, (.7 - p.t) / .12);
+        if (p.t > .55) { ga.lineStyle(7, 0x6fc8ff, .55); ga.moveTo(p.x0, p.y0); ga.lineTo(p.x, p.y - 8); ga.lineStyle(2.5, 0xeaffff, 1); ga.moveTo(p.x0, p.y0); ga.lineTo(p.x, p.y - 8); }
+        gf.lineStyle(0); gf.beginFill(0xbfefff, .3 * fade); gf.drawEllipse(p.x, p.y, p.R * grow, p.R * .72 * grow); gf.endFill();
+        const n = p.evo ? 11 : 8;
+        for (let i = 0; i < n; i++) {
+          const a = p.spin + i * 6.283 / n, k = i % 2 ? .5 : .88, x = p.x + Math.cos(a) * p.R * k, y = p.y + Math.sin(a) * p.R * k * .72, hh = (i % 3 ? 26 : 38) * grow, ww = 7;
+          gf.lineStyle(1.5, 0x2f6f9f, fade); gf.beginFill(0xbfefff, .92 * fade); gf.drawPolygon([x - ww, y, x + Math.cos(a) * 7, y - hh, x + ww, y]); gf.endFill();
+          gf.lineStyle(2, 0xffffff, fade); gf.moveTo(x - 1, y - 2); gf.lineTo(x + Math.cos(a) * 6, y - hh * .85);
+        }
+        gf.lineStyle(0);
       } else if (p.k === 'tracer') {   // очередь квадрокоптера
         ga.lineStyle(2, p.evo ? 0xffd23a : 0x9fe8ff, Math.min(1, p.t / .06)); ga.moveTo(p.x, p.y); ga.lineTo(p.x2, p.y2);
       }

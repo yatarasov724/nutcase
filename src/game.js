@@ -124,7 +124,9 @@ let POOL = { w: [], p: [] };
 function makePool(start) {
   const seed = k => { let n = 2166136261; for (const ch of DAILY.date + k) n = Math.imul(n ^ ch.charCodeAt(0), 16777619) >>> 0; return n; };
   const rest = Object.keys(DATA.weapons).filter(k => !start.includes(k) && WOPEN(k)).map(k => [DAILY ? seed(k) : Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const w = [...start, ...rest].slice(0, DATA.pool);
+  const w = [...start], lone = k => DATA.single.includes(k);
+  for (const k of rest) if (w.length < DATA.pool && w.filter(q => lone(q) === lone(k)).length < DATA.pool / 2) w.push(k);
+  for (const k of rest) if (w.length < DATA.pool && !w.includes(k)) w.push(k);   // открытых одного вида может не хватить
   return { w, p: w.map(k => DATA.evolutions[k].needs) };
 }
 
@@ -181,7 +183,7 @@ function damage(e, amount, kx = 0, ky = 0, o = {}) {
   if (ar && amount - ar < amount * .6 && Math.random() < .3) FX.burst(e.x, e.y - e.r, 3, { c: ['#fff3b0', '#c8c0b0'], max: 160, up: 60, s: 2, glow: true, life: .2 });
   e.hp -= d; e.fl = .09; e.sq = 1.25;
   if (!e.boss) { const kb = e.elite ? .3 : 1; e.kx += kx * kb * hero.knock; e.ky += ky * kb * hero.knock; }
-  if (o.stun && !e.boss) e.stun = Math.max(e.stun, o.stun * hero.dur);
+  if (o.stun && !e.boss) { e.stun = Math.max(e.stun, o.stun * hero.dur); e.ice = !!o.ice; }
   if (km !== 1) { FX.num(e.x, e.y - e.r * 2, d, km > 1); if ((e.mt || 0) < T) { e.mt = T + 1.2; FX.tag(e.x, e.y - e.r * 2.8, I18N.tr(km > 1 ? 'уязвим' : km < .4 ? 'иммунитет' : 'стойкий'), km > 1 ? '#ffd23a' : '#a8b0b8'); } }
   else FX.num(e.x, e.y - e.r * 2, d, crit);
   FX.spark(e.x, e.y - e.r, e.col);
@@ -199,7 +201,7 @@ function kill(e) {
   FX.soul(e.x, e.y - 10, e.col);
   FX.decal(e.x, e.y, 'blood', e.r * 1.1, 8);
   SFX.kill();
-  if (KILLFX && FX.parts.length < 420) FX.burst(e.x, e.y - 14, 7, { c: KILLFX.cols, max: 190, up: 170, s: 3.5, life: .8, glow: true });
+  if (KILLFX && FX.parts.length < 600) FX.burst(e.x, e.y - 14, 12, { c: KILLFX.cols, max: 220, up: 220, s0: 3.5, s: 6.5, life: .9, glow: Math.random() < .15 });
   if (e.charm > 0 && hero.id === 'baryga' && mastered(2) && Math.random() < .25) dropItem(e.x, e.y, 'gold');
   if (DATA.enemies[e.type].mud) { HAZ.push({ x: e.x, y: e.y, r: 46, t: 7, mud: true }); FX.decal(e.x, e.y, 'mud', 46, 7); }
   dropGem(e.x, e.y, e.xp);
@@ -341,7 +343,7 @@ function weaponUpdate(dt) {
       bw.t = Math.max(.35, .95 - bw.lvl * .06) * h.cd * (EV('bow') ? .5 : 1);
       const tg = nearest(h.x, h.y, 600), n = 1 + Math.floor(bw.lvl / 3) + (EV('bow') ? 2 : 0);
       const base = tg ? Math.atan2(tg.y - h.y, tg.x - h.x) : (h.face > 0 ? 0 : Math.PI);
-      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * .14; PR.push({ k: 'arrow', x: h.x, y: h.y - 14, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, a, t: 1.1, dmg: (9 + bw.lvl * 3) * h.dmg * TUNE('bow'), p: EV('bow') ? 99 : 1 + Math.floor(bw.lvl / 2), hit: new Set(), evo: EV('bow') }); }
+      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * .14; PR.push({ k: 'arrow', x: h.x, y: h.y - 14, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, a, t: 1.1, dmg: (9 + bw.lvl * 3) * h.dmg * TUNE('bow'), p: EV('bow') ? 99 : 3 + Math.floor(bw.lvl / 2), hit: new Set(), evo: EV('bow') }); }
       if (tg) { SFX.swing(); atkAnim('bow', tg.x); }
     }
   }
@@ -356,7 +358,7 @@ function weaponUpdate(dt) {
         if (ev) { const ex = E.filter(e => !e.dead && e !== tg && onScreen(e) && U.dist2(e, h) < 560 * 560).sort((a, b) => U.dist2(a, h) - U.dist2(b, h)); tgs.push(...ex.slice(0, 2)); }
         for (const t2 of tgs) {
           const a = Math.atan2(t2.y - (h.y - 22), t2.x - h.x);
-          PR.push({ k: 'arrow', bullet: true, x: h.x + Math.cos(a) * 24, y: h.y - 22, vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, a, t: .8, dmg: (11 + rv.lvl * 4) * h.dmg * (ev ? 1.5 : 1) * TUNE('revolver'), p: 1 + Math.floor(rv.lvl / 4), hit: new Set(), evo: ev, rico: ev ? 2 : 0 });
+          PR.push({ k: 'arrow', bullet: true, x: h.x + Math.cos(a) * 24, y: h.y - 22, vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, a, t: .8, dmg: (11 + rv.lvl * 4) * h.dmg * (ev ? 1.5 : 1) * TUNE('revolver'), p: 3 + Math.floor(rv.lvl / 2), hit: new Set(), evo: ev, rico: ev ? 2 : 0 });
           FX.burst(h.x + Math.cos(a) * 30, h.y - 22 + Math.sin(a) * 30, ev ? 9 : 5, { c: ev ? ['#fff3b0', '#ffd23a', '#ff9a3a'] : ['#fff3b0', '#ffb347'], min: 80, max: ev ? 260 : 200, up: 20, s: ev ? 3 : 2.5, life: .2, glow: true, grav: 0, dir: a, spread: .4 });
         }
         atkAnim('revolver', tg.x); SFX.burst(.08, .25, 2600, 1.5); SFX.tone(ev ? 180 : 140, .08, 'square', .08, .4);
@@ -369,7 +371,7 @@ function weaponUpdate(dt) {
     if (stf.t <= 0) {
       stf.t = Math.max(.7, 2 - stf.lvl * .12) * h.cd;
       let cur = nearest(h.x, h.y, 420); if (cur) atkAnim('staff', cur.x); const seen = new Set(), pts = [[h.x + 26 * (hero.atkFace || h.face), h.y - 34]];
-      for (let j = 0; j < (2 + stf.lvl) * (EV('staff') ? 2 : 1) && cur; j++) {
+      for (let j = 0; j < (4 + stf.lvl) * (EV('staff') ? 2 : 1) && cur; j++) {
         seen.add(cur); pts.push([cur.x, cur.y - cur.r]); damage(cur, (14 + stf.lvl * 4) * h.dmg * (EV('staff') ? 1.6 : 1) * TUNE('staff'));
         let nx = null, bd = 190 * 190; for (const e of E) { if (e.dead || seen.has(e)) continue; const d2 = U.dist2(e, cur); if (d2 < bd) { bd = d2; nx = e; } }
         cur = nx;
@@ -424,7 +426,7 @@ function weaponUpdate(dt) {
         const ev = na.evo, n = ev ? 16 : 3 + Math.floor(na.lvl / 2), a0 = h.moving ? Math.atan2(h.vy, h.vx) : Math.atan2(tg.y - h.y, tg.x - h.x);
         for (let j = 0; j < n; j++) {
           const a = ev ? a0 + j * 6.283 / n : a0 + (j - (n - 1) / 2) * .12;
-          PR.push({ k: 'arrow', nail: true, x: h.x, y: h.y - 16, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, a, t: .6, dmg: (9 + na.lvl * 2.8) * h.dmg * (ev ? 1.3 : 1) * TUNE('nailer'), p: 1 + (na.lvl >= 5 ? 1 : 0) + (ev ? 3 : 0), hit: new Set(), evo: ev });
+          PR.push({ k: 'arrow', nail: true, x: h.x, y: h.y - 16, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, a, t: .6, dmg: (9 + na.lvl * 2.8) * h.dmg * (ev ? 1.3 : 1) * TUNE('nailer'), p: 2 + (na.lvl >= 5 ? 1 : 0) + (ev ? 3 : 0), hit: new Set(), evo: ev });
         }
         atkAnim('nailer', h.x + Math.cos(a0) * 60); SFX.burst(.06, .2, 3200, 1.5);
       }
@@ -444,7 +446,10 @@ function weaponUpdate(dt) {
         for (const e of E) { if (e.dead || taken.has(e) || !onScreen(e)) continue; const d2 = (e.x - px) ** 2 + (e.y - py - 40) ** 2; if (d2 < bd) { bd = d2; tg = e; } }
         if (!tg) continue;
         taken.add(tg); shot = true; PR.push({ k: 'tracer', x: px, y: py, x2: tg.x, y2: tg.y - tg.r, t: .09, evo: ev });
-        damage(tg, (18 + dr.lvl * 7) * h.dmg * (ev ? 1.2 : 1) * TUNE('drone'));
+        const hit = (18 + dr.lvl * 7) * h.dmg * (ev ? 1.2 : 1) * TUNE('drone'), tx = tg.x, ty = tg.y;
+        damage(tg, hit);
+        let more = 3; query(tx, ty, 80, e => { if (more > 0 && e !== tg && Math.hypot(e.x - tx, e.y - ty) < 46 + e.r) { more--; damage(e, hit * .7); } });   // пуля разрывная: задевает до трёх соседей
+        FX.burst(tx, ty - 10, 5, { c: ev ? ['#ffd23a', '#fff3b0'] : ['#9fe8ff', '#eaffff'], min: 40, max: 130, s: 3, life: .25, glow: true });
       }
       dr.t = shot ? Math.max(.3, .8 - dr.lvl * .06) * h.cd : .2;
       if (shot) SFX.tone(900, .05, 'square', .03, .5);
@@ -483,18 +488,30 @@ function weaponUpdate(dt) {
   if (cr) {
     cr.t -= dt;
     if (cr.t <= 0) {
-      const ev = cr.evo, R = (95 + cr.lvl * 9) * h.area * (ev ? 1.35 : 1);
-      if (!nearest(h.x, h.y, R + 10)) cr.t = .2; else {
+      const ev = cr.evo, R = (58 + cr.lvl * 5) * h.area * (ev ? 1.25 : 1), seen = [];
+      for (const e of E) { if (!e.dead && onScreen(e) && U.dist2(e, h) < 340 * 340) seen.push(e); if (seen.length >= 60) break; }
+      if (!seen.length) cr.t = .2; else {
         cr.t = Math.max(1.6, 3.4 - cr.lvl * .2) * h.cd;
-        query(h.x, h.y, R + 30, e => {
-          const dx = e.x - h.x, dy = e.y - h.y;
-          if (Math.hypot(dx, dy) > R + e.r) return;
-          if (!e.boss) e.slow = T + (1.8 + cr.lvl * .1) * h.dur;
-          damage(e, (7 + cr.lvl * 3) * h.dmg * (ev ? 1.6 : 1) * TUNE('cryo'), 0, 0, ev ? { stun: 1.1 } : {});
-        });
-        FX.ring(h.x, h.y, 16, R, '#bfefff', .45, ev ? 14 : 9);
-        FX.burst(h.x, h.y - 10, ev ? 40 : 24, { c: ['#eaffff', '#9fd8ff', '#6fb8e8'], min: R, max: R * 2.2, up: 30, s: 4, glow: true, life: .45, grav: 0 });
-        SFX.burst(.25, .25, 1800, 2);
+        const taken = [];
+        for (let n = ev ? 2 : 1; n > 0; n--) {   // бьём туда, где мутантов гуще
+          let best = null, most = -1;
+          for (const c of seen) {
+            if (taken.some(q => U.dist2(q, c) < R * R * 2)) continue;
+            let k = 0; for (const e of seen) if (U.dist2(e, c) < R * R) k++;
+            if (k > most) { most = k; best = c; }
+          }
+          if (!best) break;
+          const cx = best.x, cy = best.y; taken.push({ x: cx, y: cy });
+          PR.push({ k: 'ice', x: cx, y: cy, x0: h.x, y0: h.y - 22, R, t: .7, evo: ev, spin: Math.random() * 6.283 });
+          query(cx, cy, R + 30, e => {
+            if (Math.hypot(e.x - cx, e.y - cy) > R + e.r) return;
+            const hold = (.9 + cr.lvl * .08) * (ev ? 1.6 : 1);
+            if (!e.boss) e.slow = T + (hold + 1.2) * h.dur;
+            damage(e, (7 + cr.lvl * 3) * h.dmg * (ev ? 1.6 : 1) * TUNE('cryo'), 0, 0, { stun: hold, ice: true });
+          });
+          FX.burst(cx, cy - 10, ev ? 26 : 18, { c: ['#eaffff', '#9fd8ff', '#6fb8e8'], min: 30, max: R * 2.4, up: 120, s: 5, glow: true, life: .5 });
+        }
+        atkAnim('cryo', h.x + (taken[0].x > h.x ? 60 : -60)); SFX.burst(.25, .25, 1800, 2);
       }
     }
   }
@@ -1220,7 +1237,11 @@ function update(dt) {
     query(h.x, h.y, R, e => { const dx = e.x - h.x, dy = e.y - h.y, l = Math.hypot(dx, dy) || 1; if (l < R) damage(e, (35 + h.lvl * 3) * h.dmg, dx / l * 450, dy / l * 450, { stun: .8 }); });
     curKind = null;
   }
-  if (TRAIL && h.moving && Math.random() < dt * 26) FX.burst(h.x + U.rand(-8, 8), h.y + 8, 1, { c: TRAIL.cols, min: 4, max: 24, up: 40, up0: 10, s: 3.5, life: .7, glow: true, grav: -20 });
+  if (TRAIL && h.moving) {   // след остаётся позади по ходу бега
+    h.trail = (h.trail || 0) + dt * 28;
+    const l = Math.hypot(h.vx, h.vy) || 1, bx = -h.vx / l * 16, by = -h.vy / l * 10;
+    while (h.trail >= 1) { h.trail--; FX.burst(h.x + bx + U.rand(-10, 10), h.y + by + U.rand(-4, 16), 1, { c: TRAIL.cols, min: 10, max: 34, up: 60, up0: 10, z: 3, s0: 4, s: 6.5, life: 1, glow: Math.random() < .12, grav: -10 }); }
+  }
   h.inv -= dt; h.ultT = Math.max(0, h.ultT - dt); h.hp = Math.min(h.max, h.hp + h.regen * dt);
   cam.x += (h.x - cam.x) * (1 - Math.exp(-dt * 9)); cam.y += (h.y - cam.y) * (1 - Math.exp(-dt * 9));
 
@@ -2085,8 +2106,8 @@ function drawPreviews(now) {
     const box = cv.getBoundingClientRect();
     if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
     const w = Math.round(box.width), ht = Math.round(box.height), dpr = Math.min(2, devicePixelRatio || 1);
-    if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = ht * dpr; }
-    const x = cv.getContext('2d'), f = (t * 7 | 0) % 4, floor = ht - 10;
+    if (cv.width !== w * dpr || cv.height !== ht * dpr) { cv.width = w * dpr; cv.height = ht * dpr; }
+    const x = cv.getContext('2d'), f = (t * 7 | 0) % 4, floor = ht - 14;
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, ht);
     if (cv.dataset.prev === 'look') {
       // примерка: все идут одинаково — боком, один рост, ноги на одной линии
@@ -2095,24 +2116,24 @@ function drawPreviews(now) {
       if (sh && (!lookAlt || name !== h)) walker(x, sh, f, w / 2, ht * .86, Math.min(ht * .66, w * .9));
       continue;
     }
-    const c = DATA.cosmetics.find(q => q.id === cv.dataset.prev), S = ART.SIZE[h] * .95;
+    const c = DATA.cosmetics.find(q => q.id === cv.dataset.prev), S = Math.min(ART.SIZE[h], ht * .9);
     const st = prevParts.get(c.id) || { p: [], last: t, acc: 0 }; prevParts.set(c.id, st);
     const dt = Math.min(.05, t - st.last); st.last = t;
     const spray = (px, py, n, up, side) => { for (let i = 0; i < n; i++) st.p.push({ x: px + U.rand(-5, 5), y: py, vx: U.rand(-side, side), vy: -U.rand(up * .3, up), life: U.rand(.5, .9), age: 0, col: U.pick(c.cols) }); };
     if (c.slot === 'trail') {
       ART.skin = keep;
-      st.acc += dt * 30; while (st.acc >= 1) { st.acc--; spray(w * .58, floor - 2, 1, 34, 8); }
-      for (const p of st.p) p.vx -= 160 * dt;  // герой бежит вправо, след уезжает назад
+      st.acc += dt * 45; while (st.acc >= 1) { st.acc--; spray(w * .62, floor - 4, 1, 46, 10); }
+      for (const p of st.p) p.vx -= 200 * dt;  // герой бежит вправо, след уезжает назад
       ART.frame(x, h, f, w * .66, floor, S);
     } else {
       ART.skin = keep;
-      const cycle = (t % 1.6) / 1.6;
+      const cycle = (t % 1.8) / 1.8;
       if (cycle < .5) ART.frame(x, 'gul', f, w / 2, floor, 62, -1, cycle > .42);
-      else if (!st.boom) { spray(w / 2, floor - 30, 18, 150, 90); st.boom = true; }
+      else if (!st.boom) { spray(w / 2, floor - 30, 40, 170, 100); for (const p of st.p) p.life += .35; st.boom = true; }
       if (cycle < .5) st.boom = false;
     }
     st.p = st.p.filter(p => (p.age += dt) < p.life);
-    for (const p of st.p) { if (c.slot === 'kill') p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; x.globalAlpha = 1 - p.age / p.life; x.fillStyle = p.col; x.beginPath(); x.arc(p.x, p.y, 2.6, 0, 7); x.fill(); }
+    for (const p of st.p) { if (c.slot === 'kill') p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; x.globalAlpha = 1 - p.age / p.life; x.fillStyle = p.col; x.beginPath(); x.arc(p.x, p.y, 4, 0, 7); x.fill(); x.globalAlpha *= .3; x.beginPath(); x.arc(p.x, p.y, 8, 0, 7); x.fill(); }
     x.globalAlpha = 1;
   }
   ART.skin = keep;
