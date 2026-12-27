@@ -29,7 +29,7 @@ addEventListener('pointerup', jEnd); addEventListener('pointercancel', jEnd);
 let DAILY = null, keep = null;   // забег дня и выбор игрока, который он временно подменяет
 let S = 'menu', EP = [], hero, E, PR, GEMS, CHESTS, HAZ, TL, FLIES, W8, PS, boss, cam, ALLY, BOLTS, STRIKES, HAM = [];
 const SD = SAVE.load();
-const lateUnlock = d => { const w = (d.stats || {}).wins || {}; if (w.metro) d.unlock.port = true; if (w.port) d.unlock.night = true; return d; };
+const lateUnlock = d => { const w = (d.stats || {}).wins || {}; if (w.metro) d.unlock.port = true; if (w.port) d.unlock.night = true; if (w.night) d.unlock.park = true; return d; };
 lateUnlock(SD);
 I18N.init();
 let sel = SD.hero, mapSel = SD.map, UNLOCK = SD.unlock;
@@ -109,7 +109,7 @@ function reset() {
   W8 = { [w0]: { lvl: 1, t: .4, sw: 0, evo: false } };
   if (sel === 'baryga') W8[U.pick(Object.keys(DATA.weapons).filter(k => k !== w0 && WOPEN(k)))] = { lvl: 1, t: 1, sw: 0, evo: false }; PS = {}; POOL = makePool(Object.keys(W8)); hero.mainW = w0; hero.atk = 0; hero.dir = 'side';
   boss = null; cam = { x: 0, y: 0 };
-  resetIce(); resetGens();
+  resetIce(); resetGens(); resetRides();
   feat = { hitT: 0, healed: false, froze: false, supply: 0 };
   SUPPLY = null; supplyT = 40; T = 0; kills = 0; gold = 0; spawnT = 0; packT = 25; eliteT = 75; bossSpawned = false; DROPT = {}; TRAIN = null; trainT = 10; alarm = 0; alarmT = 60; pressT = 5; barrelT = 1; threat = 0; bossN = 0; bossNext = 0; combo = 0; comboT = 0; pendingLv = 0;
   if (DAILY) {
@@ -662,6 +662,18 @@ const BOSS_ATK = {
       SFX.tone(1500, .4, 'sawtooth', .05, .3);
     }
   },
+  // Директор парка: шагает ходулями к герою или швыряет шары; в ярости сам запускает аттракцион
+  director(e, first) {
+    if (first) {
+      const a = aim(e);
+      for (let i = 1; i <= (e.phase === 1 ? 4 : 6); i++) { const side = (i % 2 ? 1 : -1) * 42; mark(e.x + Math.cos(a) * i * 92 - Math.sin(a) * side, e.y + Math.sin(a) * i * 92 + Math.cos(a) * side, 60, .5 + i * .2, { dmg: 22 }); }
+      SFX.tone(70, .5, 'square', .08, .6);
+    } else {
+      for (let i = 0; i < (e.phase === 1 ? 4 : 6); i++) EP.push({ ball: true, x0: e.x, y0: e.y - 90, tx: hero.x + (i ? U.rand(-130, 130) : 0), ty: hero.y + (i ? U.rand(-100, 100) : 0), t: -i * .12, dur: .9, x: e.x, y: e.y, z: 0 });
+      const r = e.phase >= 2 && RIDES.filter(q => q.on <= 0).sort((p, q) => U.dist2(p, hero) - U.dist2(q, hero))[0];
+      if (r && Math.hypot(r.x - hero.x, r.y - hero.y) < 620) { startRide(r); banner('Директор запускает аттракцион!'); }
+    }
+  },
 };
 function bossUpdate(e, dt) {
   if (e.phase === 1 && e.hp < e.mh * .5) {
@@ -685,7 +697,7 @@ function bossUpdate(e, dt) {
   }
   if (e.phase === 2) {
     e.summonT -= dt;
-    if (e.summonT <= 0) { e.summonT = 6; const a = Math.random() * 6.283, kin = { captain: 'icerat', dispatcher: 'hound' }[e.type] || 'rat'; for (let i = 0; i < (kin === 'hound' ? 5 : 9); i++) spawnEnemy(kin, { a: a + U.rand(-.25, .25) }); }
+    if (e.summonT <= 0) { e.summonT = 6; const a = Math.random() * 6.283, kin = { captain: 'icerat', dispatcher: 'hound', director: 'jester' }[e.type] || 'rat'; for (let i = 0; i < (kin === 'rat' || kin === 'icerat' ? 9 : 5); i++) spawnEnemy(kin, { a: a + U.rand(-.25, .25) }); }
   }
   $('bossfill').style.width = Math.max(0, e.hp / e.mh * 100) + '%';
 }
@@ -757,6 +769,83 @@ function heroDown() {
       banner('Второй шанс'); FX.flash('#fff4c4', .35); FX.shake(.6); SFX.slam(); RND.shock(...scr(h.x, h.y), 30);
       for (const e of E) { const dx = e.x - h.x, dy = e.y - h.y, l = Math.hypot(dx, dy) || 1; if (l < 320 && !e.boss) { e.kx += dx / l * 500; e.ky += dy / l * 500; e.stun = 1.2; } }
   } else gameOver();
+}
+
+// луна-парк: карусели и горки с рубильниками. Дёрнул — крутится и бьёт всех под собой, героя тоже
+const RIDE_R = 165, TRACK = 460, CART_V = 780, RIDE_SPIN = 8, RIDE_CD = 26, RIDE_PULL = .7, RIDE_WIND = .7;
+let RIDES = [], ridesSaid = false;
+const rideAt = r => { r.lx = r.x; r.ly = r.y + (r.kind === 'carousel' ? RIDE_R * .72 + 48 : 96); };
+function resetRides() {
+  RIDES = []; ridesSaid = false;
+  if (MAP().park) RIDES = [['carousel', 250, -175], ['coaster', -150, 330], ['carousel', -520, -330], ['coaster', 560, -620]].map(([kind, x, y]) => ({ kind, x, y, R: RIDE_R, L: TRACK, on: 0, cd: 0, p: 0, wind: 0, a: 0, cart: -TRACK, dir: 1, pass: 0, heroT: 0 }));
+  RIDES.forEach(rideAt);
+}
+const inRide = (r, x, y, pad) => r.kind === 'carousel' ? Math.hypot(x - r.x, (y - r.y) / .72) < RIDE_R + pad : Math.abs(x - r.x) < TRACK + pad && Math.abs(y - r.y) < 42 + pad;
+ART.cleared = p => !!MAP().park && RIDES.some(r => inRide(r, p.x, p.y, 40) || Math.hypot(p.x - r.lx, p.y - r.ly) < 60);
+function startRide(r) {
+  r.wind = RIDE_WIND; r.on = r.kind === 'carousel' ? RIDE_SPIN : TRACK * 4 / CART_V; r.p = 0; r.cart = -TRACK; r.dir = 1; r.pass = 1;
+  SFX.tone(220, .6, 'sawtooth', .1, 2.4); SFX.tone(660, .25, 'square', .06, 1.3);
+}
+// разные проходы и обороты бьют заново: у каждого врага своя отметка о последнем ударе
+function rideHit(e, mark_, amount, kx, ky) {
+  if (e.rideHit === mark_) return;
+  e.rideHit = mark_; curKind = 'blunt'; damage(e, amount, kx, ky, { stun: .25 }); curKind = '';
+}
+function rideUpdate(dt) {
+  if (!MAP().park) return;
+  const h = hero;
+  if (!ridesSaid && T > 1.5) { ridesSaid = true; banner('Дёрни рубильник — аттракцион заработает'); }
+  RIDES.forEach((r, n) => {
+    // ушёл далеко — аттракцион «переезжает» ближе, но не на соседний
+    if (r.on <= 0 && Math.hypot(r.x - h.x, r.y - h.y) > 1500) {
+      for (let i = 0; i < 8; i++) {
+        const a = Math.random() * 6.283, d = U.rand(650, 950), x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d;
+        if (RIDES.some(q => q !== r && Math.hypot(q.x - x, q.y - y) < 620)) continue;
+        r.x = x; r.y = y; r.cd = 0; r.p = 0; r.cart = -TRACK; rideAt(r); break;
+      }
+    }
+    r.cd = Math.max(0, r.cd - dt);
+    if (r.on <= 0) {
+      const near = r.cd <= 0 && Math.hypot(h.x - r.lx, h.y - r.ly) < 46;
+      r.p = near ? r.p + dt / RIDE_PULL : Math.max(0, r.p - dt * 2);
+      if (r.p >= 1) startRide(r);
+      return;
+    }
+    if (r.wind > 0) { r.wind -= dt; r.a += dt * .8; return; }
+    r.on -= dt; r.heroT -= dt;
+    if (r.kind === 'carousel') {
+      r.a += dt * 3.2;
+      const beat = n * 1000 + Math.floor(r.on / .5) + 1;
+      for (const e of E) {
+        if (e.dead || e.rise > 0 || !inRide(r, e.x, e.y, e.r * .5)) continue;
+        const a = Math.atan2((e.y - r.y) / .72, e.x - r.x);
+        rideHit(e, beat, (26 + T / 7) * (e.boss ? .5 : 1), -Math.sin(a) * 280, Math.cos(a) * 200);
+      }
+      if (r.heroT <= 0 && inRide(r, h.x, h.y, -10)) { r.heroT = 1; hurtHero(14); const a = Math.atan2(h.y - r.y, h.x - r.x); h.vx += Math.cos(a) * 400; h.vy += Math.sin(a) * 300; }
+    } else {
+      r.cart += r.dir * CART_V * dt;
+      if (r.cart * r.dir >= TRACK) { r.cart = TRACK * r.dir; if (r.pass++ < 2) r.dir = -r.dir; else r.on = 0; }
+      const cx0 = r.x + r.cart, key = n * 1000 + r.pass + 500 + Math.floor(T / 4) * 1e4;
+      for (const e of E) if (!e.dead && !(e.rise > 0) && Math.abs(e.x - cx0) < 52 + e.r && Math.abs(e.y - r.y) < 40 + e.r) rideHit(e, key, (90 + T / 3) * (e.boss ? .6 : 1), r.dir * 500, (e.y < r.y ? -1 : 1) * 260);
+      if (r.heroT <= 0 && Math.abs(h.x - cx0) < 52 && Math.abs(h.y - r.y) < 40) { r.heroT = .8; hurtHero(28); h.vy += (h.y < r.y ? -1 : 1) * 500; }
+    }
+    if (r.on <= 0) { r.on = 0; r.cd = RIDE_CD; r.cart = -TRACK; r.dir = 1; }
+  });
+}
+// подсказки у рубильника: кольцо, пока тянешь, и отсчёт перезарядки
+function drawRides(ox, oy) {
+  if (!MAP().park) return;
+  cx.save(); cx.textAlign = 'center'; cx.font = "700 11px 'PT Sans',sans-serif"; cx.lineWidth = 3;
+  for (const r of RIDES) {
+    const x = r.lx - ox, y = r.ly - oy; if (x < -60 || y < -80 || x > W + 60 || y > H + 80) continue;
+    if (r.on > 0) continue;
+    cx.strokeStyle = r.cd > 0 ? 'rgba(130,120,100,.6)' : 'rgba(255,210,58,.9)'; cx.lineWidth = 3;
+    cx.beginPath(); cx.ellipse(x, y, 34, 17, 0, 0, 7); cx.stroke();
+    if (r.p > 0) { cx.lineWidth = 6; cx.beginPath(); cx.ellipse(x, y, 34, 17, 0, -1.571, -1.571 + Math.min(1, r.p) * 6.283); cx.stroke(); }
+    const s = r.cd > 0 ? Math.ceil(r.cd) + ' с' : Math.hypot(hero.x - r.lx, hero.y - r.ly) < 160 ? I18N.tr('Стой у рубильника') : '';
+    if (s) { cx.lineWidth = 3; cx.strokeStyle = 'rgba(0,0,0,.75)'; cx.fillStyle = '#fff'; cx.strokeText(s, x, y + 32); cx.fillText(s, x, y + 32); }
+  }
+  cx.restore();
 }
 
 // ---------- спавн ----------
@@ -1011,6 +1100,7 @@ function factoryUpdate(dt) {
 function spawnUpdate(dt) {
   factoryUpdate(dt);
   genUpdate(dt);
+  rideUpdate(dt);
   tutUpdate(dt);
   const mul = boss ? .5 : 1;
   spawnT -= dt;
@@ -1339,7 +1429,7 @@ function update(dt) {
     if (e.spitT !== undefined) {
       e.spitT -= dt;
       if (l < 210 && e.stun <= 0) { e.vx = -dx / l * spd * .6; e.vy = -dy / l * spd * .6; e.x += e.vx * dt; e.y += e.vy * dt; e.ph += dt * 6; }
-      if (e.spitT <= 0 && l < 340) { e.spitT = U.rand(4, 5.5); e.vx = dx; EP.push({ x0: e.x, y0: e.y - 14, tx: h.x, ty: h.y, t: 0, dur: .7, x: e.x, y: e.y, z: 0 }); SFX.burst(.12, .15, 900, 2); }
+      if (e.spitT <= 0 && l < 340) { e.spitT = U.rand(4, 5.5); e.vx = dx; EP.push({ ball: dd.ball, x0: e.x, y0: e.y - 14, tx: h.x, ty: h.y, t: 0, dur: .7, x: e.x, y: e.y, z: 0 }); SFX.burst(.12, .15, 900, 2); }
       if (l < 210) { e.x += e.kx * dt; e.y += e.ky * dt; e.kx *= Math.exp(-dt * 8); e.ky *= Math.exp(-dt * 8); if (l < e.r + h.r && h.inv <= 0) hurtHero(e.dmg); continue; }
     }
     if (e.stun > 0) e.stun -= dt;
@@ -1481,7 +1571,7 @@ function drawDark(ox, oy, t) {
 function draw(t, dt) {
   const [sx, sy] = FX.offset();
   const ox = cam.x - W / 2 + sx, oy = cam.y - H / 2 + sy;
-  R.draw({ SUPPLY, EP, hero, E, PR, GEMS, CHESTS, HAZ, TL, FLIES, ALLY, BOLTS, HAM, boss, W8, S, W, H }, ox, oy, t, dt);
+  R.draw({ SUPPLY, RIDES: MAP().park ? RIDES : null, EP, hero, E, PR, GEMS, CHESTS, HAZ, TL, FLIES, ALLY, BOLTS, HAM, boss, W8, S, W, H }, ox, oy, t, dt);
 
   cx.clearRect(0, 0, W, H);
   if (S !== 'menu') drawLoot(ox, oy); // до темноты: в Блэкауте подписи видно только там, где светло
@@ -1543,6 +1633,7 @@ function drawSupply(ox, oy, t) {
 function drawMarkers(ox, oy, t) {
   const pad = 34;
   drawIce(ox, oy, t);
+  drawRides(ox, oy);
   drawSupply(ox, oy, t);
   drawHint();
   if (DAILY) {  // правило дня всё время перед глазами
@@ -1643,6 +1734,7 @@ function drawMinimap(t) {
   for (let i = 0; i < E.length; i += E.length > 160 ? 2 : 1) { const e = E[i]; if (!e.dead && !e.boss && !e.elite && e.type !== 'xbarrel') dot(e.x, e.y, 2.5, 'rgba(220,70,50,.8)'); }
   for (const e of E) if (e.type === 'xbarrel' && !e.dead) icon(e.x, e.y, 11, 'xbarrel', ART.img.prop_xbarrel, '#ff9a2a');
   for (const e of E) if (e.elite && !e.dead) dot(e.x, e.y, 7, '#ff9a3a', true);
+  for (const r of RIDES) icon(r.x, r.y, 15, r.kind, r.kind === 'carousel' ? ART.img.prop_horse : ART.img.prop_coaster, r.cd > 0 ? '#8a8272' : '#ffd23a', true);
   for (const q of GENS) if (!q.on) icon(q.x, q.y, 17, 'gen', ART.img.prop_generator, '#ffe27a', true);
   if (MAP().ice) for (const f of FIRES) icon(f.x, f.y, 15, 'fire', ART.img.prop_barrel, '#ffb347', true);
   if (boss && !boss.dead) {
@@ -1743,6 +1835,7 @@ function victory() {
   let unl = '';
   if (DAILY) { /* карты открывает только обычный забег */ }
   else if (mapSel === 'suburb' && !UNLOCK.swamp) { UNLOCK.swamp = true; unl = 'Открыта новая карта: Кислотные топи'; SAVE.commit({ unlock: UNLOCK }); }
+  if (mapSel === 'night' && !DAILY && !UNLOCK.park) { UNLOCK.park = true; unl = 'Открыта новая карта: Заброшенный луна-парк'; SAVE.commit({ unlock: UNLOCK }); }
   if (mapSel === 'port' && !UNLOCK.night) { UNLOCK.night = true; unl = 'Открыта новая карта: Блэкаут'; SAVE.commit({ unlock: UNLOCK }); }
   if (mapSel === 'metro' && !UNLOCK.port) { UNLOCK.port = true; unl = 'Открыта новая карта: Мёрзлый порт'; SAVE.commit({ unlock: UNLOCK }); }
   if (mapSel === 'factory' && !UNLOCK.metro) { UNLOCK.metro = true; unl = 'Открыта новая карта: Тёмная подземка'; SAVE.commit({ unlock: UNLOCK }); }
@@ -1756,7 +1849,7 @@ function victory() {
   }
   $('winUnlock').textContent = unl; $('winUnlock').style.display = unl ? '' : 'none';
   $('winTitle').textContent = MAP().bossName + (mapSel === 'swamp' ? ' повержена' : ' повержен');
-  $('winSub').textContent = mapSel === 'suburb' ? 'Пригород затих. Ненадолго.' : mapSel === 'swamp' ? 'Топи успокоились. Завод тебя заждался.' : mapSel === 'factory' ? 'Завод встал. Внизу, в подземке, что-то гудит.' : mapSel === 'night' ? 'Свет вернулся. Надолго ли.' : mapSel === 'port' ? 'Порт оттаял. Хотя бы на сегодня.' : 'Последний состав ушёл. Пока что.'; $('winStats').innerHTML = stats(); show('win'); }
+  $('winSub').textContent = mapSel === 'suburb' ? 'Пригород затих. Ненадолго.' : mapSel === 'swamp' ? 'Топи успокоились. Завод тебя заждался.' : mapSel === 'factory' ? 'Завод встал. Внизу, в подземке, что-то гудит.' : mapSel === 'park' ? 'Аттракционы встали. Пока никто не дёрнул рубильник.' : mapSel === 'night' ? 'Свет вернулся. Надолго ли.' : mapSel === 'port' ? 'Порт оттаял. Хотя бы на сегодня.' : 'Последний состав ушёл. Пока что.'; $('winStats').innerHTML = stats(); show('win'); }
 function stats() { return [['Время', U.fmt(T)], ['Повержено', kills], ['Уровень', hero.lvl], ['Гайки в копилку', '+' + gold]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join(''); }
 
 // ---------- выбор героя ----------
@@ -1876,7 +1969,7 @@ function dailyPlan() {
   const d = new Date(), date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   let h = 2166136261; for (const ch of date) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   const pick = (a, shift) => a[(h >>> shift) % a.length];
-  return { date, hero: pick(Object.keys(DATA.heroes), 3), map: pick(Object.keys(DATA.maps), 11), rule: pick(DATA.daily, 19) };
+  return { date, hero: pick(Object.keys(DATA.heroes), 3), map: pick(Object.keys(DATA.maps).filter(m => date >= (DATA.maps[m].dailyFrom || '')), 11), rule: pick(DATA.daily, 19) };
 }
 const dailyBest = date => SAVE.data.daily && SAVE.data.daily.date === date ? SAVE.data.daily.best : 0;
 function renderDaily() {
@@ -2050,11 +2143,11 @@ function achieve(id) {
   const a = DATA.achievements.find(q => q.id === id), st = SAVE.data.stats || {};
   NUTS += a.reward;
   SAVE.commit({ stats: { ...st, ach: { ...st.ach, [id]: 1 } }, nuts: NUTS, earned: (SAVE.data.earned || 0) + a.reward });
-  updNuts(); toast(a);
+  updNuts(); achToast(a);
 }
 // своя плашка поверх всего: общий баннер перебивают, а экраны конца забега его закрывают
 const toasts = [];
-function toast(a) {
+function achToast(a) {
   toasts.push(a);
   if (toasts.length > 1) return;
   const next = () => {
@@ -2393,5 +2486,5 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localh
     } catch (e) { console.warn('офлайн-режим не включился', e); }
   }, 1500));
 }
-window.__G = { get GENS() { return GENS; }, get HAZ() { return HAZ; }, get ice() { return { cold, fires: FIRES, boss }; }, supply: () => { supplyT = 0; }, get SUPPLY() { return SUPPLY; }, get sel() { return sel; }, get mapSel() { return mapSel; }, get gold() { return gold; }, evoAll: () => { for (const k of ['staff','runes','sickle','bell','potion','revolver']) W8[k] = { lvl: 8, t: .2, sw: 0, evo: true }; renderSlots(); }, train: () => { trainT = 0; }, get TRAIN() { return TRAIN; }, unlock: () => { UNLOCK.swamp = true; UNLOCK.factory = true; UNLOCK.metro = true; renderMaps(); }, setMap: m => { mapSel = m; },  get HAM() { return HAM; }, drop: () => { for (const k of Object.keys(DATA.pickups)) GEMS.push({ x: hero.x + U.rand(-60, 60), y: hero.y + U.rand(-60, 60), z: 0, vz: 0, vx: 0, vy: 0, v: 1, kind: k, pull: false }); }, get S() { return S; }, start, get hero() { return hero; }, get E() { return E; }, setT: v => T = v, levelUp: () => { pendingLv++; }, map: id => { mapSel = id; }, give: (k, kind) => { if (kind === 'p') { PS[k] = 1; DATA.passives[k].apply(hero); } else W8[k] = { lvl: 8, t: .2, sw: 0 }; renderSlots(); }, chest: (dx, dy) => CHESTS.push({ x: hero.x + dx, y: hero.y + dy, t: 0 }), runes: () => { W8.runes = { lvl: 5, t: .2, sw: 0 }; }, gem: (x, y, v) => GEMS.push({ x, y, z: 0, vz: 0, vx: 0, vy: 0, v, kind: 'xp', pull: false }) };
+window.__G = { get RIDES() { return RIDES; }, get GENS() { return GENS; }, get HAZ() { return HAZ; }, get ice() { return { cold, fires: FIRES, boss }; }, supply: () => { supplyT = 0; }, get SUPPLY() { return SUPPLY; }, get sel() { return sel; }, get mapSel() { return mapSel; }, get gold() { return gold; }, evoAll: () => { for (const k of ['staff','runes','sickle','bell','potion','revolver']) W8[k] = { lvl: 8, t: .2, sw: 0, evo: true }; renderSlots(); }, train: () => { trainT = 0; }, get TRAIN() { return TRAIN; }, unlock: () => { UNLOCK.swamp = true; UNLOCK.factory = true; UNLOCK.metro = true; renderMaps(); }, setMap: m => { mapSel = m; },  get HAM() { return HAM; }, drop: () => { for (const k of Object.keys(DATA.pickups)) GEMS.push({ x: hero.x + U.rand(-60, 60), y: hero.y + U.rand(-60, 60), z: 0, vz: 0, vx: 0, vy: 0, v: 1, kind: k, pull: false }); }, get S() { return S; }, start, get hero() { return hero; }, get E() { return E; }, setT: v => T = v, levelUp: () => { pendingLv++; }, map: id => { mapSel = id; }, give: (k, kind) => { if (kind === 'p') { PS[k] = 1; DATA.passives[k].apply(hero); } else W8[k] = { lvl: 8, t: .2, sw: 0 }; renderSlots(); }, chest: (dx, dy) => CHESTS.push({ x: hero.x + dx, y: hero.y + dy, t: 0 }), runes: () => { W8.runes = { lvl: 5, t: .2, sw: 0 }; }, gem: (x, y, v) => GEMS.push({ x, y, z: 0, vz: 0, vx: 0, vy: 0, v, kind: 'xp', pull: false }) };
 })();

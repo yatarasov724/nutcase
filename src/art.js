@@ -7,9 +7,9 @@ const ART = {
   sheets: {},
   lightSprite: null,
   glowCache: {},
-  NAMES: ['bulldozer', 'acid', 'soyka', 'tesla', 'baryga', 'gul', 'rat', 'marauder', 'slime', 'cyclops', 'drone', 'fx_hammer', 'toad', 'leech', 'drowned', 'mother', 'robot', 'welder', 'bomber', 'crane', 'shade', 'lineman', 'blind', 'driver', 'frost', 'docker', 'walrus', 'icerat', 'captain', 'lurker', 'stalker', 'sparker', 'hound', 'dispatcher', ...['bulldozer', 'acid', 'soyka', 'tesla', 'baryga'].flatMap(h => [h + '_up', h + '_down', h + '_atk'])],
+  NAMES: ['bulldozer', 'acid', 'soyka', 'tesla', 'baryga', 'gul', 'rat', 'marauder', 'slime', 'cyclops', 'drone', 'fx_hammer', 'toad', 'leech', 'drowned', 'mother', 'robot', 'welder', 'bomber', 'crane', 'shade', 'lineman', 'blind', 'driver', 'frost', 'docker', 'walrus', 'icerat', 'captain', 'lurker', 'stalker', 'sparker', 'hound', 'dispatcher', 'jester', 'juggler', 'strongman', 'director', ...['bulldozer', 'acid', 'soyka', 'tesla', 'baryga'].flatMap(h => [h + '_up', h + '_down', h + '_atk'])],
   // размер кадра в игровых пикселях (= размер в рисовальщике)
-  SIZE: { shade: 80, lineman: 80, blind: 96, driver: 220, robot: 80, welder: 76, bomber: 66, crane: 230, toad: 66, leech: 56, drowned: 84, mother: 200, bulldozer: 96, acid: 84, soyka: 84, tesla: 86, baryga: 92, gul: 66, rat: 64, marauder: 76, slime: 70, lurker: 76, stalker: 70, sparker: 92, hound: 62, dispatcher: 215, cyclops: 170, drone: 46, frost: 76, docker: 84, walrus: 92, icerat: 58, captain: 210 },
+  SIZE: { shade: 80, lineman: 80, blind: 96, driver: 220, robot: 80, welder: 76, bomber: 66, crane: 230, toad: 66, leech: 56, drowned: 84, mother: 200, bulldozer: 96, acid: 84, soyka: 84, tesla: 86, baryga: 92, gul: 66, rat: 64, marauder: 76, slime: 70, lurker: 76, stalker: 70, sparker: 92, hound: 62, dispatcher: 215, jester: 72, juggler: 80, strongman: 92, director: 225, cyclops: 170, drone: 46, frost: 76, docker: 84, walrus: 92, icerat: 58, captain: 210 },
 
   init() {
     const [c, x] = U.canvas(256, 256);
@@ -19,14 +19,14 @@ const ART = {
     x.fillStyle = g; x.fillRect(0, 0, 256, 256);
     this.lightSprite = c;
     for (const n of this.NAMES) this.loadSheet(n);
-    for (const k of ['tile_asphalt', 'tile_dirt', 'tile_mud', 'tile_water', 'tile_concrete', 'tile_plate', 'tile_metro', 'tile_snow', 'tile_ice', 'prop_xbarrel', 'prop_train', 'prop_generator', ...this.PROPS.map(p => 'prop_' + p)]) {
+    for (const k of ['tile_asphalt', 'tile_dirt', 'tile_mud', 'tile_water', 'tile_concrete', 'tile_plate', 'tile_metro', 'tile_snow', 'tile_ice', 'tile_park', 'tile_sawdust', 'prop_xbarrel', 'prop_train', 'prop_generator', 'prop_horse', 'prop_lever', 'prop_coaster', 'prop_carousel', ...this.PROPS.map(p => 'prop_' + p)]) {
       const im = LOAD.track(new Image());
       im.onload = () => { this.img[k] = im; if (k.startsWith('tile')) { this.chunks.clear(); this.ver++; } };
       im.src = 'assets/sprites/' + k + '.png';
     }
   },
   img: {}, ver: 0,
-  PROPS: ['barrel', 'radbarrel', 'crystal', 'wreck', 'lamp', 'tires', 'block', 'tree', 'pipe', 'sunkcar', 'reeds', 'wbarrel', 'logshroom', 'sign', 'lathe', 'pipes', 'cabinet', 'pallets', 'slamp', 'bench', 'turnstile', 'pillar', 'junk'],
+  PROPS: ['barrel', 'radbarrel', 'crystal', 'wreck', 'lamp', 'tires', 'block', 'tree', 'pipe', 'sunkcar', 'reeds', 'wbarrel', 'logshroom', 'sign', 'lathe', 'pipes', 'cabinet', 'pallets', 'slamp', 'bench', 'turnstile', 'pillar', 'junk', 'booth', 'tent', 'popcorn', 'bumper', 'stall', 'garland'],
   map: 'suburb',
   setMap(id) { if (this.map === id) return; this.map = id; this.chunks.clear(); this.propCache.clear(); this.ver++; },
   // вода в топях: та же функция шума, что рисует воду на земле
@@ -59,7 +59,7 @@ const ART = {
   ice(x, y) { return this.map === 'port' && this.noise(x / 340 + 9, y / 340 + 4) > .54; },
   extra: [],  // то, что ставит сама игра: горящие бочки в порту
   water(x, y) { return this.map === 'swamp' && this.noise(x / 340 + 9, y / 340 + 4) > .52; },
-  PROPW: { generator: 116, slamp: 26, bench: 92, turnstile: 70, pillar: 44, junk: 96, lathe: 120, pipes: 100, cabinet: 58, pallets: 96, tree: 92, pipe: 66, sunkcar: 120, reeds: 46, wbarrel: 64, logshroom: 74, sign: 40, barrel: 34, radbarrel: 38, crystal: 58, wreck: 132, lamp: 54, tires: 42, block: 52 },
+  PROPW: { booth: 70, tent: 128, popcorn: 72, bumper: 80, stall: 94, garland: 70, generator: 116, slamp: 26, bench: 92, turnstile: 70, pillar: 44, junk: 96, lathe: 120, pipes: 100, cabinet: 58, pallets: 96, tree: 92, pipe: 66, sunkcar: 120, reeds: 46, wbarrel: 64, logshroom: 74, sign: 40, barrel: 34, radbarrel: 38, crystal: 58, wreck: 132, lamp: 54, tires: 42, block: 52 },
 
   loadSheet(n) {
     const im = LOAD.track(new Image());
@@ -120,7 +120,7 @@ const ART = {
     const key = cx + ',' + cy;
     let pr = this.propCache.get(key);
     if (pr) return pr;
-    const S = this.CHUNK, r = U.seeded(U.hash(cx, cy) + 913 + (this.map === 'swamp' ? 77 : this.map === 'factory' ? 151 : this.map === 'metro' ? 233 : this.map === 'port' ? 311 : this.map === 'night' ? 401 : 0)), wx = cx * S, wy = cy * S;
+    const S = this.CHUNK, r = U.seeded(U.hash(cx, cy) + 913 + (this.map === 'swamp' ? 77 : this.map === 'factory' ? 151 : this.map === 'metro' ? 233 : this.map === 'port' ? 311 : this.map === 'night' ? 401 : this.map === 'park' ? 509 : 0)), wx = cx * S, wy = cy * S;
     pr = [];
     const add = (type, n) => { for (let i = 0; i < n; i++) pr.push({ type, x: wx + 40 + r() * (S - 80), y: wy + 40 + r() * (S - 80), s: r() }); };
     if (cx || cy) {
@@ -140,14 +140,15 @@ const ART = {
   },
 
   // крупные предметы твёрдые: овал у основания [полуширина, полувысота]; трава и грибы проходимы
-  SOLID: { generator: [50, 18], wreck: [56, 20], sunkcar: [48, 18], lathe: [50, 18], pipes: [42, 16], pallets: [40, 18], junk: [40, 16], bench: [40, 12], logshroom: [32, 13], turnstile: [28, 14], wbarrel: [26, 13], crystal: [24, 13], pipe: [24, 14], block: [22, 12], cabinet: [22, 12], tires: [18, 11], pillar: [16, 11], radbarrel: [15, 10], barrel: [14, 9], tree: [12, 8], lamp: [8, 6], slamp: [8, 6], sign: [7, 5] },
+  SOLID: { booth: [24, 13], tent: [50, 20], popcorn: [26, 12], bumper: [34, 15], stall: [40, 13], garland: [7, 5], generator: [50, 18], wreck: [56, 20], sunkcar: [48, 18], lathe: [50, 18], pipes: [42, 16], pallets: [40, 18], junk: [40, 16], bench: [40, 12], logshroom: [32, 13], turnstile: [28, 14], wbarrel: [26, 13], crystal: [24, 13], pipe: [24, 14], block: [22, 12], cabinet: [22, 12], tires: [18, 11], pillar: [16, 11], radbarrel: [15, 10], barrel: [14, 9], tree: [12, 8], lamp: [8, 6], slamp: [8, 6], sign: [7, 5] },
+  cleared: () => false,  // декор, который убран из-под аттракционов: задаёт игра
   // выталкивает круг радиуса r из предметов; возвращает предмет, в который упёрлись
   collide(o, r) {
     const S = this.CHUNK, m = 80; let hit = null;
     const near = this.extra.slice();
     for (let i = Math.floor((o.x - m) / S); i <= Math.floor((o.x + m) / S); i++) for (let j = Math.floor((o.y - m) / S); j <= Math.floor((o.y + m) / S); j++) near.push(...this.props(i, j));
     for (const p of near) {
-      const f = this.SOLID[p.type]; if (!f) continue;
+      const f = this.SOLID[p.type]; if (!f || this.cleared(p)) continue;
       const rx = f[0] + r, ry = f[1] + r * .6, cy = p.y - f[1] * .6;
       let nx = (o.x - p.x) / rx, ny = (o.y - cy) / ry; const d = Math.hypot(nx, ny);
       if (d >= 1) continue;
@@ -202,7 +203,7 @@ const ART = {
     if (this.map === 'factory') this.drawBelt(x, cx, cy, S);
     if (this.map === 'metro') this.drawRails(x, cy, S);
     // разметка дороги в некоторых чанках
-    if (!sw && this.map !== 'factory' && this.map !== 'metro' && this.map !== 'port' && Math.abs(cy) % 3 === 1) {
+    if (!sw && this.map !== 'factory' && this.map !== 'metro' && this.map !== 'port' && this.map !== 'park' && Math.abs(cy) % 3 === 1) {
       const y0 = S * .5 + (r() - .5) * 40;
       x.fillStyle = 'rgba(235,215,140,.55)';
       for (let i = 0; i < S; i += 56) if (r() > .25) { x.save(); x.translate(i, y0); x.rotate((r() - .5) * .05); x.fillRect(0, -3, 32, 6); x.restore(); }
@@ -228,7 +229,7 @@ const ART = {
       for (let k = 0; k < 30; k++) { const gx = px + (r() - .5) * rad * 1.6, gy = py + (r() - .5) * rad; x.beginPath(); x.moveTo(gx, gy); x.lineTo(gx + (r() - .5) * 5, gy - 4 - r() * 7); x.stroke(); }
     }
     // лужи
-    for (let i = 0; i < (this.map === 'port' ? 0 : 2); i++) if (r() < .5) {
+    for (let i = 0; i < (this.map === 'port' || this.map === 'park' ? 0 : 2); i++) if (r() < .5) {
       const px = r() * S, py = r() * S, rad = 14 + r() * 26;
       x.fillStyle = 'rgba(58,66,72,.9)'; x.beginPath(); x.ellipse(px, py, rad, rad * .45, 0, 0, 7); x.fill();
       x.fillStyle = 'rgba(190,210,225,.3)'; x.beginPath(); x.ellipse(px - rad * .2, py - rad * .1, rad * .5, rad * .15, 0, 0, 7); x.fill();
@@ -324,6 +325,7 @@ const ART = {
     for (let i = 24; i < S; i += 64) { const cxp = i, cyp = y0 + w / 2; x.beginPath(); x.moveTo(cxp - 10 * dir, cyp - 16); x.lineTo(cxp + 10 * dir, cyp); x.lineTo(cxp - 10 * dir, cyp + 16); x.stroke(); }
   },
   propLight(p, t) {
+    if (p.type === 'garland') return { r: 170, c: 'rgba(255,200,110,.45)', y: -70, dx: 14 };
     if (p.type === 'slamp') return { r: 220, c: 'rgba(255,200,120,.6)', y: -80 };
     if (p.type === 'cabinet') return { r: 70, c: 'rgba(120,255,120,.35)', y: -50 };
     if (p.type === 'pipe') return { r: 120, c: 'rgba(157,255,74,.45)', y: -8, dx: 16 };

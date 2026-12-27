@@ -10,11 +10,13 @@ const R = {
     const L = n => { const c = new PIXI.Container(); c.name = n; return c; };
     this.world = L('world');
     this.ground = L('ground'); this.gDecal = new PIXI.Graphics(); this.gHaz = new PIXI.Graphics();
+    // аттракционы лежат на земле; слой сплющен по высоте, чтобы круг вращался как лежащий диск
+    this.gRide = new PIXI.Graphics(); this.rides = L('rides'); this.rides.scale.y = .72;
     this.shadows = L('shadows'); this.gRing = new PIXI.Graphics(); this.items = L('items');
     this.ents = L('ents'); this.ents.sortableChildren = true;
     this.fx = L('fx'); this.gFx = new PIXI.Graphics();
     this.glow = L('glow'); this.gAdd = new PIXI.Graphics(); this.gAdd.blendMode = PIXI.BLEND_MODES.ADD;
-    this.world.addChild(this.ground, this.gDecal, this.gHaz, this.shadows, this.gRing, this.items, this.ents, this.gFx, this.fx, this.glow, this.gAdd);
+    this.world.addChild(this.ground, this.gRide, this.rides, this.gDecal, this.gHaz, this.shadows, this.gRing, this.items, this.ents, this.gFx, this.fx, this.glow, this.gAdd);
     this.app.stage.addChild(this.world);
 
     // текстуры-примитивы
@@ -128,6 +130,39 @@ const R = {
     return (this.propTex[type] = t);
   },
 
+  // луна-парк: пол карусели, рельсы, лошадки, тележка и рубильники
+  drawRides(rides, vis, t) {
+    const g = this.gRide; g.clear();
+    const floor = this.begin('ridefloor', this.rides, this.T.px), ent = this.begin('rideents', this.ents, this.T.px);
+    const put = (name, x, y, w, z, flip = 1) => {
+      const im = ART.img[name]; if (!im) return null;
+      const s = this.get(ent); s.texture = this.propImg(name.slice(5), im); s.anchor.set(.5, .92); const k = w / im.width; s.scale.set(k * flip, k); s.position.set(x, y); s.zIndex = z ?? y; return s;
+    };
+    for (const r of rides) {
+      if (!vis(r.x, r.y, 700)) continue;
+      const live = r.on > 0, warn = r.wind > 0, blink = Math.sin(t * 22) > 0;
+      if (r.kind === 'carousel') {
+        const im = ART.img.prop_carousel, R0 = r.R;
+        if (im) { const s = this.get(floor); s.texture = this.propImg('carousel', im); s.anchor.set(.5); s.scale.set(R0 * 2 / im.width); s.rotation = r.a; s.position.set(r.x, r.y / .72); s.alpha = .92; }
+        const col = live || warn ? 0xff3a2a : r.cd > 0 ? 0x6a6458 : 0xffd23a;
+        g.lineStyle(live || warn ? 6 : 3, col, warn ? (blink ? .95 : .35) : live ? .85 : .55); g.drawEllipse(r.x, r.y, R0 + 6, (R0 + 6) * .72); g.lineStyle(0);
+        for (let i = 0; i < 6; i++) {
+          const a = r.a + i * Math.PI / 3, x = r.x + Math.cos(a) * R0 * .76, y = r.y + Math.sin(a) * R0 * .76 * .72, bob = live ? Math.sin(t * 7 + i * 2) * 7 : 0;
+          put('prop_horse', x, y - 6 - bob, 50, y, Math.sin(a) > 0 ? -1 : 1);
+        }
+      } else {
+        const L = r.L;
+        if (warn || live) { g.beginFill(0xff2a1a, warn ? (blink ? .28 : .1) : .08); g.drawRect(r.x - L, r.y - 40, L * 2, 80); g.endFill(); }
+        for (let x = r.x - L; x <= r.x + L; x += 28) { g.beginFill(0x3a2a1c, .95); g.drawRect(x - 5, r.y - 24, 10, 48); g.endFill(); }
+        for (const dy of [-15, 15]) { g.lineStyle(7, 0x14110e, 1); g.moveTo(r.x - L, r.y + dy); g.lineTo(r.x + L, r.y + dy); g.lineStyle(3, 0x9a9388, 1); g.moveTo(r.x - L, r.y + dy - 1); g.lineTo(r.x + L, r.y + dy - 1); g.lineStyle(0); }
+        for (const x of [r.x - L, r.x + L]) { g.beginFill(0xc4581d, 1); g.drawRect(x - 6, r.y - 30, 12, 60); g.endFill(); }
+        put('prop_coaster', r.x + r.cart, r.y + 24, 112, r.y + 24, r.dir);
+      }
+      put('prop_lever', r.lx, r.ly, 30);
+    }
+    this.end(floor); this.end(ent);
+  },
+
   // ---------- кадр ----------
   draw(G, ox, oy, t, dt) {
     if (!this.world) return;
@@ -143,7 +178,7 @@ const R = {
     // не больше одного нового участка за кадр: сначала видимые, потом соседние впрок
     let budget = 1;
     for (let i = c0 - 1; i <= c1 + 1; i++) for (let j = r0 - 1; j <= r1 + 1; j++) {
-      for (const p of ART.props(i, j)) if (vis(p.x, p.y, 120)) props.push(p);
+      for (const p of ART.props(i, j)) if (vis(p.x, p.y, 120) && !ART.cleared(p)) props.push(p);
       if (i < c0 || i > c1 || j < r0 || j > r1) continue;
       const key = i + ',' + j; seen.add(key);
       let s = this.chunkSpr.get(key);
@@ -158,6 +193,8 @@ const R = {
       outer: for (let i = c0 - 1; i <= c1 + 1; i++) for (let j = r0 - 1; j <= r1 + 1; j++) if (!ART.chunks.has(i + ',' + j)) { ART.chunk(i, j); break outer; }
     }
     for (const [k, s] of this.chunkSpr) if (!seen.has(k)) { s.visible = false; if (this.chunkSpr.size > 24 && t - s.lastSeen > 3) { s.destroy({ texture: true, baseTexture: false }); this.chunkSpr.delete(k); } }
+
+    this.drawRides(G.RIDES || [], vis, t);
 
     // декали
     const g = this.gDecal; g.clear();
@@ -301,7 +338,7 @@ const R = {
     }
     this.end(phm);
     const pe2 = this.begin('espit', this.fx, this.T.px);
-    for (const b of G.EP) { const s = this.get(pe2); s.tint = 0x9dff4a; s.scale.set(3); s.position.set(b.x, b.y - b.z); }
+    for (const b of G.EP) { const s = this.get(pe2); s.tint = b.ball ? 0xff5a3a : 0x9dff4a; s.scale.set(b.ball ? 2.6 : 3); s.rotation = b.ball ? t * 9 : 0; s.position.set(b.x, b.y - b.z); }
     this.end(pe2);
     const pw = this.begin('proj', this.fx, this.T.px);
     if (W8.runes?.pts) for (const [px, py, a] of W8.runes.pts) { const s = this.get(pw); s.texture = this.T.sawBig; s.scale.set((W8.runes.evo ? 54 : 44) / 128); if (W8.runes.evo) s.tint = 0xffd770; s.position.set(px, py - 18 + Math.sin(t * 4 + a) * 3); s.rotation = t * 20; }
@@ -379,7 +416,7 @@ const R = {
       const s = this.get(pp2); s.tint = c; s.alpha = a; s.scale.set(p.s / 4); s.position.set(p.x, p.y - p.z);
       if (p.glow) { const q = this.get(pg); q.tint = c; q.alpha = a * .32; q.scale.set(p.s * 4 / 128); q.position.set(p.x, p.y - p.z); }
     }
-    this.end(pp2);
+    this.end(pp2); this.end(pg);
     // пыль
     const pd = this.begin('dust', this.fx, this.T.px);
     for (const f of FLIES) { const s = this.get(pd); s.tint = 0xe8dcc0; s.alpha = .25 + Math.sin(t * 2 + f.ph) * .15; s.scale.set(.5); s.position.set(f.x, f.y); }

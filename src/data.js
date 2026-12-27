@@ -1,7 +1,7 @@
 // Баланс и описания Nutcase. Всё, что хочется крутить, — здесь.
 const DATA = {
   // видна мелко на заставке: по ней понятно, не открылась ли у игрока старая копия. Менять при каждой выкладке
-  version: '26.12.27.3',
+  version: '26.12.27.4',
 
   heroes: {
     bulldozer: { name: 'Бульдозер', title: 'Громила', role: 'Танк', hp: 140, spd: 158, weapon: 'mace', fem: false,
@@ -117,6 +117,10 @@ const DATA = {
     lineman:  { r: 13, hp: 36, spd: 50, dmg: 10, xp: 3, col: '#ff9a3a', trapper: true, mods: { shock: 1.4, fire: 1.3, blunt: .7 } },
     blind:    { r: 17, hp: 70, spd: 92, dmg: 16, xp: 5, col: '#ffb0c0', blind: true, mods: { blunt: 1.5, acid: 1.3, cut: .6 } },
     driver:   { r: 58, hp: 6400, spd: 36, dmg: 26, xp: 170, col: '#ffd23a', boss: true, mods: { shock: 1.5, pierce: .7, blunt: .8 } },
+    jester:    { r: 12, hp: 24, spd: 64, dmg: 10, xp: 2, col: '#ffd23a', mods: { fire: 1.4, cut: 1.2 } },
+    juggler:   { r: 13, hp: 26, spd: 60, dmg: 8, xp: 3, col: '#c9a0ff', ranged: true, ball: true, mods: { pierce: 1.3, shock: 1.3, blunt: .8 } },
+    strongman: { r: 22, hp: 115, spd: 36, dmg: 20, xp: 5, col: '#e8b08a', mods: { blunt: .5, cut: 1.3, acid: 1.4 } },
+    director:  { r: 52, hp: 3600, spd: 44, dmg: 28, xp: 100, col: '#ff6a5a', boss: true, mods: { fire: 1.4, blunt: 1.2, shock: .7 } },
     crane:    { r: 56, hp: 5200, spd: 30, dmg: 24, xp: 140, col: '#ffd23a', boss: true, mods: { shock: 1.4, pierce: .7, cut: .7 } },
   },
   // карты: тайлы, декор, кто спавнится, босс
@@ -144,6 +148,10 @@ const DATA = {
       tiles: ['tile_asphalt', 'tile_concrete'], props: ['wreck', 'block', 'bench', 'tires', 'pillar', 'junk', 'wreck'],
       base: 'lurker', mid: 'stalker', late: 'sparker', pack: 'hound', elites: ['lurker', 'stalker', 'sparker'],
       gens: true, dark: true, hpMul: 1.65, dmgMul: 1.28, xpMul: 1.3, bossHp: 2.3, unlock: 'Победи Капитана льдов в Мёрзлом порту' },
+    park: { name: 'Заброшенный луна-парк', desc: 'Дёрни рубильник, и аттракцион пойдёт косить всех под собой', boss: 'director', bossName: 'Директор парка',
+      tiles: ['tile_park', 'tile_sawdust'], props: ['booth', 'tent', 'popcorn', 'bumper', 'stall', 'garland'],
+      base: 'jester', mid: 'juggler', late: 'strongman', pack: 'rat', elites: ['jester', 'juggler', 'strongman'],
+      park: true, dailyFrom: '2026-12-28', hpMul: 1.85, dmgMul: 1.35, xpMul: 1.4, bossHp: 2.5, unlock: 'Победи Диспетчера в Блэкауте' },
   },
   bossName: 'Циклоп',
   zoneName: 'Ржавый пригород',
