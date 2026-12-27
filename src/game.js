@@ -236,7 +236,7 @@ function dropGem(x, y, v) {
   GEMS.push({ x, y, z: 6, vz: U.rand(80, 140), vx: U.rand(-40, 40), vy: U.rand(-30, 30), v, kind: 'xp', pull: false });
   if (GEMS.length > 420) { const g = GEMS.shift(); if (g.kind === 'xp') gainXp(g.v); }
 }
-function dropItem(x, y, kind) { GEMS.push({ x, y, z: 6, vz: U.rand(120, 180), vx: U.rand(-60, 60), vy: U.rand(-40, 40), v: 1, kind, pull: false }); }
+function dropItem(x, y, kind) { GEMS.push({ x, y, z: 6, vz: U.rand(120, 180), vx: U.rand(-60, 60), vy: U.rand(-40, 40), v: 1, kind, pull: false, born: T }); }
 
 // ---------- анимация атаки героя ----------
 function atkAnim(k, tx) {
@@ -1470,6 +1470,7 @@ function draw(t, dt) {
   R.draw({ SUPPLY, EP, hero, E, PR, GEMS, CHESTS, HAZ, TL, FLIES, ALLY, BOLTS, HAM, boss, W8, S, W, H }, ox, oy, t, dt);
 
   cx.clearRect(0, 0, W, H);
+  if (S !== 'menu') drawLoot(ox, oy); // до темноты: в Блэкауте подписи видно только там, где светло
   if (MAP().dark && S !== 'menu') drawDark(ox, oy, t);
   FX.drawNums(cx, ox, oy);
   if (S !== 'menu') {
@@ -1573,6 +1574,36 @@ function drawMarkers(ox, oy, t) {
 }
 let _sat = null; const SAT = () => _sat ?? (_sat = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0);
 addEventListener('resize', () => { _sat = null; });
+// значки мини-карты: картинка самого предмета в круглой рамке своего цвета
+const BADGES = {}, PICK_IMG = {};
+for (const k in DATA.pickups) { PICK_IMG[k] = new Image(); PICK_IMG[k].src = 'assets/icons/p_' + k + '.png'; }
+function badge(key, im, col) {
+  if (BADGES[key]) return BADGES[key];
+  if (!im || !im.complete || !im.width) return null;
+  const [c, x] = U.canvas(60, 60); x.imageSmoothingQuality = 'high';
+  x.fillStyle = 'rgba(20,17,14,.95)'; x.strokeStyle = col; x.lineWidth = 5;
+  x.beginPath(); x.arc(30, 30, 27, 0, 7); x.fill(); x.stroke();
+  const k = 50 / Math.max(im.width, im.height), w = im.width * k, h = im.height * k;
+  x.drawImage(im, 30 - w / 2, 30 - h / 2, w, h);
+  return (BADGES[key] = c);
+}
+// под лежащей находкой — кольцо её цвета и подпись, чтобы не гадать, что выпало
+function drawLoot(ox, oy) {
+  cx.save(); cx.textAlign = 'center'; cx.font = "700 11px 'PT Sans',sans-serif"; cx.lineJoin = 'round';
+  const used = [];
+  for (const g of GEMS) {
+    const d = DATA.pickups[g.kind]; if (!d || g.pull) continue;
+    const x = g.x - ox, y = g.y - oy;
+    if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue;
+    cx.strokeStyle = d.col; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y + 9, 17, 7, 0, 0, 7); cx.stroke();
+    const name = I18N.tr(d.tag), half = cx.measureText(name).width / 2 + 3;
+    let ty = y + 28; // вещи лежат кучно — подписи раздвигаем вниз, а не печатаем друг на друге
+    while (used.some(u => Math.abs(u.x - x) < u.half + half && Math.abs(u.y - ty) < 12)) ty += 12;
+    used.push({ x, y: ty, half });
+    cx.strokeStyle = 'rgba(0,0,0,.85)'; cx.lineWidth = 3; cx.strokeText(name, x, ty); cx.fillStyle = d.col; cx.fillText(name, x, ty);
+  }
+  cx.restore();
+}
 function drawMinimap(t) {
   const r = Math.min(52, W * .13), mx = W - r - 12, my = SAT() + 108 + r, R = 1100, k = r / R;
   cx.save();
@@ -1580,20 +1611,46 @@ function drawMinimap(t) {
   cx.lineWidth = 2; cx.strokeStyle = 'rgba(226,180,42,.75)'; cx.stroke(); cx.clip();
   // поле зрения
   cx.strokeStyle = 'rgba(236,231,218,.25)'; cx.lineWidth = 1; cx.strokeRect(mx - W / 2 * k, my - H / 2 * k, W * k, H * k);
-  const dot = (wx, wy, sz, col, clamp) => {
-    let dx = (wx - hero.x) * k, dy = (wy - hero.y) * k; const l = Math.hypot(dx, dy);
-    if (l > r - 4) { if (!clamp) return; dx *= (r - 4) / l; dy *= (r - 4) / l; }
-    cx.fillStyle = col; cx.fillRect(mx + dx - sz / 2, my + dy - sz / 2, sz, sz);
+  // точка или значок в мировых координатах; clamp — дальние прижимать к краю
+  const at = (wx, wy, sz, clamp) => {
+    let dx = (wx - hero.x) * k, dy = (wy - hero.y) * k; const l = Math.hypot(dx, dy), lim = r - sz / 2 - 1;
+    if (l > lim) { if (!clamp) return null; dx *= lim / l; dy *= lim / l; }
+    return [mx + dx, my + dy];
   };
-  for (let i = 0; i < E.length; i += E.length > 160 ? 2 : 1) { const e = E[i]; if (!e.dead && !e.boss && !e.elite) dot(e.x, e.y, e.type === 'xbarrel' ? 4 : 2, e.type === 'xbarrel' ? '#ff9a2a' : 'rgba(220,70,50,.8)'); }
-  for (const e of E) if (e.elite && !e.dead) dot(e.x, e.y, 5, '#ff9a3a', true);
-  for (const g of GEMS) if (g.kind !== 'xp' && g.kind !== 'gold') dot(g.x, g.y, 4, '#5ff5e0');
-  for (const q of GENS) if (!q.on) dot(q.x, q.y, 7, '#ffe27a', true);
-  if (MAP().ice) for (const f of FIRES) dot(f.x, f.y, 6, '#ffb347', true);
-  if (boss && !boss.dead) dot(boss.x, boss.y, 9, '#ff3322', true);
-  const pul = 6 + Math.sin(t * 6) * 1.5;
-  for (const c of CHESTS) dot(c.x, c.y, pul, '#ffd23a', true);
-  if (SUPPLY) dot(SUPPLY.x, SUPPLY.y, pul, '#5fb8ff', true);
+  const dot = (wx, wy, sz, col, clamp) => {
+    const p = at(wx, wy, sz, clamp); if (!p) return;
+    cx.fillStyle = col; cx.beginPath(); cx.arc(p[0], p[1], sz / 2, 0, 7); cx.fill();
+  };
+  const icon = (wx, wy, sz, key, im, col, clamp) => {
+    const p = at(wx, wy, sz, clamp); if (!p) return;
+    const c = badge(key, im, col);
+    if (c) cx.drawImage(c, p[0] - sz / 2, p[1] - sz / 2, sz, sz); else dot(wx, wy, sz / 2, col, clamp);
+  };
+  for (let i = 0; i < E.length; i += E.length > 160 ? 2 : 1) { const e = E[i]; if (!e.dead && !e.boss && !e.elite && e.type !== 'xbarrel') dot(e.x, e.y, 2.5, 'rgba(220,70,50,.8)'); }
+  for (const e of E) if (e.type === 'xbarrel' && !e.dead) icon(e.x, e.y, 11, 'xbarrel', ART.img.prop_xbarrel, '#ff9a2a');
+  for (const e of E) if (e.elite && !e.dead) dot(e.x, e.y, 7, '#ff9a3a', true);
+  for (const q of GENS) if (!q.on) icon(q.x, q.y, 17, 'gen', ART.img.prop_generator, '#ffe27a', true);
+  if (MAP().ice) for (const f of FIRES) icon(f.x, f.y, 15, 'fire', ART.img.prop_barrel, '#ffb347', true);
+  if (boss && !boss.dead) {
+    const p = at(boss.x, boss.y, 13, true);
+    dot(boss.x, boss.y, 13, '#ff3322', true); cx.fillStyle = '#1a0806';
+    for (const s of [-1, 1]) { cx.beginPath(); cx.arc(p[0] + s * 2.6, p[1] - 1, 1.8, 0, 7); cx.fill(); }
+    cx.fillRect(p[0] - 2.5, p[1] + 2.6, 5, 1.4);
+  }
+  // находки: все, что в радиусе, а из дальних — ближайшая каждого вида, значком у края
+  const near = {}, loot = (g, sz) => {
+    icon(g.x, g.y, sz, 'p_' + g.kind, PICK_IMG[g.kind], DATA.pickups[g.kind].col, true);
+    if (T - (g.born ?? -9) < 1.8) { const p = (T - g.born) * 1.4 % 1, c = at(g.x, g.y, sz, true); cx.strokeStyle = `rgba(255,255,255,${1 - p})`; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(c[0], c[1], sz / 2 + p * 9, 0, 7); cx.stroke(); }
+  };
+  for (const g of GEMS) {
+    if (!DATA.pickups[g.kind]) continue;
+    const d = Math.hypot(g.x - hero.x, g.y - hero.y);
+    if (d * k <= r - 9) loot(g, 18); else if (!near[g.kind] || d < near[g.kind].d) near[g.kind] = { g, d };
+  }
+  for (const n of Object.values(near)) loot(n.g, 15);
+  const pul = 19 + Math.sin(t * 6) * 1.5;
+  for (const c of CHESTS) icon(c.x, c.y, pul, 'chest', chestIco, '#ffd23a', true);
+  if (SUPPLY) icon(SUPPLY.x, SUPPLY.y, pul, 'supply', chestIco, '#5fb8ff', true);
   cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(mx, my, 3, 0, 7); cx.fill();
   cx.restore();
 }

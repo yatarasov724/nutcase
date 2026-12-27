@@ -231,7 +231,7 @@ const R = {
       const s = this.get(pi);
       s.texture = gm.kind === 'gold' ? this.T.nut : this.T.pick[gm.kind] ? this.T.pick[gm.kind] : gm.v >= 40 ? this.T.gem40 : gm.v >= 12 ? (this.T.gemG || this.T.gem5) : gm.v >= 5 ? this.T.gem5 : gm.v >= 2 ? this.T.gem2 : this.T.gem1;
       s.position.set(gm.x, gm.y - gm.z - 4 - Math.sin(t * 4 + gm.x) * 1.5);
-      const big = gm.kind === 'xp' ? (gm.v >= 40 ? 34 : gm.v >= 12 ? 26 : gm.v >= 5 ? 22 : gm.v >= 2 ? 18 : 15) : gm.kind === 'gold' ? 16 : 26;
+      const big = gm.kind === 'xp' ? (gm.v >= 40 ? 34 : gm.v >= 12 ? 26 : gm.v >= 5 ? 22 : gm.v >= 2 ? 18 : 15) : gm.kind === 'gold' ? 16 : 36;
       s.scale.set(big / 128);
     }
     for (const c of CHESTS) { const s = this.get(pi), pop = Math.min(1, c.t * 4), pul = 1 + Math.sin(c.t * 5) * .06; s.texture = this.T.crate; s.scale.set(64 / 128 * pop * pul * (1 + Math.max(0, .5 - c.t) )); s.position.set(c.x, c.y - 16 - Math.abs(Math.sin(c.t * 3)) * 6); }
@@ -400,7 +400,7 @@ const R = {
     if (boss?.beam?.fired) for (let i = 0; i < 10; i++) lights.push([boss.beam.x + Math.cos(boss.beam.a) * i * 110, boss.beam.y + Math.sin(boss.beam.a) * i * 110, 110, 'rgba(255,220,90,.38)']);
     for (const z of HAZ) if (z.poison) lights.push([z.x, z.y, z.r * 1.1, z.evo ? 'rgba(230,255,110,.16)' : 'rgba(120,255,90,.14)']); else if (z.fire) lights.push([z.x, z.y, 50, z.crack ? 'rgba(255,140,50,.4)' : 'rgba(157,255,74,.35)']);
     for (const c of CHESTS) lights.push([c.x, c.y - 10, 150 + Math.sin(c.t * 5) * 20, 'rgba(255,210,90,.6)']);
-    for (const gm of GEMS) if (DATA.pickups[gm.kind]) lights.push([gm.x, gm.y - 8, 46, DATA.pickups[gm.kind].col]);
+    for (const gm of GEMS) if (DATA.pickups[gm.kind]) { const n = parseInt(DATA.pickups[gm.kind].col.slice(1), 16); lights.push([gm.x, gm.y - 8, 40, `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},.3)`]); } // неяркий, чтобы не засвечивать картинку
     if (GEMS.length < 200) for (const gm of GEMS) if (gm.kind === 'xp') lights.push([gm.x, gm.y - 6, 26, 'rgba(95,245,224,.4)']);
     for (const w of ALLY) lights.push([w.x, w.y - 18, 60, 'rgba(255,90,60,.35)']);
     for (const b of BOLTS) { const q = b.pts[b.pts.length - 1]; lights.push([q[0], q[1], b.big ? 120 : 80, 'rgba(170,215,255,.45)']); }

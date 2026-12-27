@@ -59,11 +59,11 @@ const I18N = (() => {
       revolver: { name: 'Six-Shooter', desc: 'Hits three enemies at once, bullets ricochet, +50% damage' },
     },
     pickups: {
-      heal: { name: 'Medkit', desc: '+40 health' },
-      speed: { name: 'Adrenaline', desc: '8 seconds: faster running and attacks' },
-      rage: { name: 'Combat Stim', desc: '8 seconds: +50% damage' },
-      magnet: { name: 'Magnet Mine', desc: 'All shards on the map fly to you' },
-      bomb: { name: 'Pipe Bomb', desc: 'Goes off on pickup and hits every mutant on screen' },
+      heal: { name: 'Medkit', tag: 'Medkit', desc: '+40 health' },
+      speed: { name: 'Adrenaline', tag: 'Adrenaline', desc: '8 seconds: faster running and attacks' },
+      rage: { name: 'Combat Stim', tag: 'Stim', desc: '8 seconds: +50% damage' },
+      magnet: { name: 'Magnet Mine', tag: 'Magnet', desc: 'All shards on the map fly to you' },
+      bomb: { name: 'Pipe Bomb', tag: 'Bomb', desc: 'Goes off on pickup and hits every mutant on screen' },
     },
     maps: {
       suburb: { name: 'Rusty Suburb', desc: 'Asphalt, ruins, rusted cars', bossName: 'Cyclops' },
@@ -213,7 +213,7 @@ const I18N = (() => {
     RU = {
       heroes: pick(DATA.heroes, ['name', 'title', 'role', 'giftName', 'giftDesc', 'ultName', 'ultDesc', 'lore']),
       weapons: pick(DATA.weapons, ['name', 'base', 'up']), passives: pick(DATA.passives, ['name', 'desc']),
-      evolutions: pick(DATA.evolutions, ['name', 'desc']), pickups: pick(DATA.pickups, ['name', 'desc']),
+      evolutions: pick(DATA.evolutions, ['name', 'desc']), pickups: pick(DATA.pickups, ['name', 'tag', 'desc']),
       maps: pick(DATA.maps, ['name', 'desc', 'bossName', 'unlock']),
       elitePerks: Object.fromEntries(DATA.elitePerks.map(p => [p.id, p.name])),
       meta: Object.fromEntries(DATA.meta.map(m => [m.id, { name: m.name, desc: m.desc }])),
