@@ -1910,7 +1910,7 @@ $('maps').addEventListener('pointerup', e => { if (swipeX !== null && Math.abs(e
 function fillInfo(id) {
   const d = DATA.heroes[id], w = DATA.weapons[d.weapon];
   $('hLore').textContent = d.lore;
-  const hr = ((SAVE.data.stats || {}).hero || {})[id]; $('hRec').textContent = hr && hr.runs ? `Рекорд ${U.fmt(hr.best || 0)} · вылазок ${hr.runs}${hr.wins ? ' · побед ' + hr.wins : ''}` : '\u00a0';
+  const hr = ((SAVE.data.stats || {}).hero || {})[id]; $('hRec').textContent = hr && hr.runs ? `Рекорд ${U.fmt(hr.best || 0)} · вылазок ${hr.runs}${hr.wins ? ' · боссов ' + hr.wins : ''}` : '\u00a0';
   $('hRec').style.visibility = hr && hr.runs ? '' : 'hidden';
   $('hStats').innerHTML = [['Здоровье', d.hp, 150], ['Скорость', d.spd, 190]].map(([n, v, m]) => `<div><span>${n}</span><em>${v}</em><i><b style="width:${v / m * 100}%"></b></i></div>`).join('');
   $('hKit').innerHTML = [
@@ -2035,7 +2035,7 @@ function fillBoard(r) {
   fillRows(r);
   // без результата ник один в таблицу не попадает — говорим, что сделать
   const day = boardTab === 'day', mine = day ? dailyBest(dailyPlan().date) : BOARD.mine(mapKey(boardMapId, boardLv));
-  if (r.refused) { $('boardMsg').textContent = 'Старый рекорд в таблицу не засчитан. Сыграй ещё забег при связи'; return; }
+  if (r.refused) { $('boardMsg').textContent = r.refused === 'score' ? 'Этот результат не прошёл проверку и в таблицу не засчитан' : 'Старый рекорд в таблицу не засчитан. Сыграй ещё забег при связи'; return; }
   $('boardMsg').textContent = !mine ? (day ? (SAVE.data.nick ? 'Ник сохранён. Сыграй забег дня, и твой результат появится здесь' : 'Впиши ник и сыграй забег дня, чтобы попасть в таблицу')
       : (SAVE.data.nick ? 'Сыграй на этой карте, и твой результат появится здесь' : 'Впиши ник и сыграй на этой карте, чтобы попасть в таблицу'))
     : !SAVE.data.nick ? 'Впиши ник, и твой результат появится в таблице' : r.rank > 20 ? `Твоё место: ${r.rank} из ${r.total}` : '';
@@ -2234,9 +2234,9 @@ function renderStats() {
     ['Лучшее время', U.fmt(st.bestTime || 0)], ['Больше всего за вылазку', st.bestKills || 0], ['Лучший уровень', st.bestLvl || 0], ['Суперорудий собрано', st.evos || 0],
     ['Гаек заработано', SAVE.data.earned || 0], ['Гаек в копилке', NUTS]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   const hs = st.hero || {};
-  $('statHero').innerHTML = '<div class="srow hd"><span></span><em>вылазок</em><em>побед</em><em>рекорд</em></div>' + Object.keys(DATA.heroes).map(id => { const h = hs[id] || {}; return `<div class="srow"><b>${DATA.heroes[id].name}</b><em>${h.runs || 0}</em><em>${h.wins || 0}</em><em>${h.best ? U.fmt(h.best) : '—'}</em></div>`; }).join('');
+  $('statHero').innerHTML = '<div class="srow hd"><span></span><em>вылазок</em><em>боссов</em><em>рекорд</em></div>' + Object.keys(DATA.heroes).map(id => { const h = hs[id] || {}; return `<div class="srow"><b>${DATA.heroes[id].name}</b><em>${h.runs || 0}</em><em>${h.wins || 0}</em><em>${h.best ? U.fmt(h.best) : '—'}</em></div>`; }).join('');
   const mb = st.mapBest || {}, mw = st.mapWins || {};
-  $('statMap').innerHTML = '<div class="srow hd"><span></span><em></em><em>побед</em><em>рекорд</em></div>' + Object.keys(DATA.maps).map(id => `<div class="srow"><b>${DATA.maps[id].name}</b><em></em><em>${UNLOCK[id] ? mw[id] || 0 : '—'}</em><em>${mb[id] ? U.fmt(mb[id]) : '—'}</em></div>`).join('');
+  $('statMap').innerHTML = '<div class="srow hd"><span></span><em></em><em>боссов</em><em>рекорд</em></div>' + Object.keys(DATA.maps).map(id => `<div class="srow"><b>${DATA.maps[id].name}</b><em></em><em>${UNLOCK[id] ? mw[id] || 0 : '—'}</em><em>${mb[id] ? U.fmt(mb[id]) : '—'}</em></div>`).join('');
 }
 const hm = s => s >= 3600 ? Math.floor(s / 3600) + ' ч ' + Math.floor(s % 3600 / 60) + ' мин' : Math.floor(s / 60) + ' мин';
 let shopTab = 'up';

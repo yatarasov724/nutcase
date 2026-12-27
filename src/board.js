@@ -35,9 +35,9 @@ const BOARD = {
   // отправляет результат; если сервер его не засчитал, просто читает таблицу и помечает это
   async send(path, body, read, mine, keep) {
     try { return await this.call(path, body); } catch (e) {
-      if (e.message !== 'run') throw e;
+      if (e.message !== 'run' && e.message !== 'score') throw e;
       mine.refused = 1; keep();
-      return Object.assign(await this.call(read), { refused: true });
+      return Object.assign(await this.call(read), { refused: e.message });
     }
   },
 

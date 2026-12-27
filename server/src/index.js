@@ -19,8 +19,8 @@ const idOk = p => typeof p === 'string' && /^[0-9a-f]{32}$/.test(p);
 // «карта@N» — зачёт на сложности N
 const MAPS = ['suburb', 'swamp', 'factory', 'metro', 'port', 'night', 'park'].flatMap(m => [m, m + '@1', m + '@2']), HEROES = ['bulldozer', 'acid', 'soyka', 'tesla', 'baryga'];
 const nickOk = n => /^[\p{L}\p{N} _.-]{2,16}$/u.test(n) && !BAD.test(n);
-// отсев явной чуши: столько мутантов за это время не положить
-const scoreOk = (kills, time) => Number.isInteger(kills) && Number.isInteger(time) && kills >= 0 && time >= 0 && time <= 7200 && kills <= 60 + time * 20;
+// отсев явной чуши: столько мутантов за это время не положить. Настоящие забеги доходят до 43 в секунду
+const scoreOk = (kills, time) => Number.isInteger(kills) && Number.isInteger(time) && kills >= 0 && time >= 0 && time <= 7200 && kills <= 60 + time * 100;
 
 // статистика забега: берём только известные поля, повторная запись того же забега его обновляет
 const LIST = /^([a-z]{2,12}:\d{1,2}\*?(,|$)){0,12}$/;
@@ -143,9 +143,8 @@ export default {
       if (!dayOk(b?.date)) return reply({ error: 'date' }, 400, origin);
       if (!idOk(b.player)) return reply({ error: 'player' }, 400, origin);
       if (!/^[\p{L}\p{N} _.-]{2,16}$/u.test(nick) || BAD.test(nick)) return reply({ error: 'nick' }, 400, origin);
-      // отсев явной чуши: столько мутантов за это время не положить
       const { kills, time } = b;
-      if (!Number.isInteger(kills) || !Number.isInteger(time) || kills < 0 || time < 0 || time > 7200 || kills > 60 + time * 20) return reply({ error: 'score' }, 400, origin);
+      if (!scoreOk(kills, time)) return reply({ error: 'score' }, 400, origin);
       const old = await env.DB.prepare('SELECT kills FROM scores WHERE date = ? AND player = ?').bind(b.date, b.player).first();
       if (!(await verified(env.DB, old, b))) return reply({ error: 'run' }, 400, origin);
       await env.DB.prepare(`INSERT INTO scores (date, player, nick, kills, time, at, title, build) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
