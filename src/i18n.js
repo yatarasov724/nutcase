@@ -80,6 +80,16 @@ const I18N = (() => {
       xp: { name: 'Experience', desc: '+5% experience' }, reroll: { name: 'Reroll', desc: '+1 card reroll per run' }, revive: { name: 'Second Chance', desc: 'One revive per run' },
     },
     rarity: { leg: 'Legendary', rare: 'Rare' },
+    achievements: {
+      nightmare: { name: 'Nightmare Over', how: 'Win on Nightmare' },
+      untouched: { name: 'Untouchable', how: 'Go 3 minutes without taking damage' },
+      edge: { name: 'By a Thread', how: 'Finish a boss with less than 10% health' },
+      nomeds: { name: 'No Pills', how: 'Beat a boss without picking up a single medkit' },
+      blast: { name: 'Demolisher', how: 'Dead Factory: 10 mutants with one barrel blast' },
+      supply: { name: 'Well Supplied', how: 'Rusty Suburb: 5 supply drops in one run' },
+      electric: { name: 'Electrician', how: 'Blackout: start all three generators within 4 minutes' },
+      hot: { name: 'Hot Blooded', how: 'Win in the Frozen Port without ever freezing' },
+    },
     contracts: {
       kills: n => `Take down ${n} mutants in one run`, time: n => `Last ${n / 60} min`, lvl: n => `Reach level ${n}`,
       evo: n => n > 1 ? `Build ${n} superweapons in one run` : 'Build any superweapon', boss: () => 'Take down a boss', hero: (n, h) => `Last ${n / 60} min as ${h}`,
@@ -93,6 +103,7 @@ const I18N = (() => {
     'Смазываем петли…': 'Oiling the hinges…', 'Готово': 'Ready', 'Погнали': 'Let’s go',
     'Веди пальцем — герой пойдёт следом. На компьютере — WASD': 'Drag your finger and the hero follows. On a computer — WASD',
     'Куда идём': 'Where to', 'Выходим': 'Head out', 'Мастерская': 'Workshop', 'Заказы': 'Jobs', 'Рецепты': 'Recipes', 'Журнал': 'Log', 'Настройки': 'Settings',
+    'Достижения': 'Awards',
     'Местные платят гайками. Сделаешь за одну вылазку — заплатят сами, а на место старого заказа повесят новый, позаковыристее.': 'Locals pay in nuts. Finish a job in one run and you get paid; a trickier one takes its place.',
     'По героям': 'By hero', 'По картам': 'By map', 'Звук': 'Sound', 'Графика': 'Graphics', 'Язык': 'Language', 'Сохранение': 'Saving',
     'Всё сохраняется само. Этот код — запаска: с ним прогресс переедет в другой браузер или телефон.': 'Everything saves by itself. This code is a spare: it moves your progress to another browser or phone.',
@@ -154,6 +165,8 @@ const I18N = (() => {
   const PAT = [
     [/^Сеть остывает: (\d+) с$/, m => `Grid cooling: ${m[1]} s`], [/^Генератор запущен: (\d) из 3$/, m => `Generator running: ${m[1]} of 3`],
     [/^Новое звание: (.+)$/, m => `New title: ${tr(m[1])}`],
+    [/^Достижение: (.+)$/, m => `Achievement: ${m[1]}`],
+    [/^Получено: (\d+) из (\d+)$/, m => `Earned: ${m[1]} of ${m[2]}`],
     [/^Уровень (\d+)$/, m => `Level ${m[1]}`],
     [/^Забег дня: (.+)$/, m => `Daily run: ${tr(m[1])}`],
     [/^Сегодня: (\d+)$/, m => `Today: ${m[1]}`],
@@ -219,6 +232,7 @@ const I18N = (() => {
       meta: Object.fromEntries(DATA.meta.map(m => [m.id, { name: m.name, desc: m.desc }])),
       rarity: Object.fromEntries(DATA.rarity.map(r => [r.id, r.name])),
       contracts: Object.fromEntries(DATA.contracts.map(c => [c.t, c.text])),
+      achievements: Object.fromEntries(DATA.achievements.map(a => [a.id, { name: a.name, how: a.how }])),
     };
   }
   function setData(src) {
@@ -227,6 +241,7 @@ const I18N = (() => {
     for (const m of DATA.meta) Object.assign(m, src.meta[m.id]);
     for (const r of DATA.rarity) r.name = src.rarity[r.id];
     for (const c of DATA.contracts) c.text = src.contracts[c.t];
+    for (const a of DATA.achievements) Object.assign(a, src.achievements[a.id]);
   }
   // перевод DOM: текстовые узлы и подписи
   function walk(root) {

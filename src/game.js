@@ -110,6 +110,7 @@ function reset() {
   if (sel === 'baryga') W8[U.pick(Object.keys(DATA.weapons).filter(k => k !== w0 && WOPEN(k)))] = { lvl: 1, t: 1, sw: 0, evo: false }; PS = {}; POOL = makePool(Object.keys(W8)); hero.mainW = w0; hero.atk = 0; hero.dir = 'side';
   boss = null; cam = { x: 0, y: 0 };
   resetIce(); resetGens();
+  feat = { hitT: 0, healed: false, froze: false, supply: 0 };
   SUPPLY = null; supplyT = 40; T = 0; kills = 0; gold = 0; spawnT = 0; packT = 25; eliteT = 75; bossSpawned = false; DROPT = {}; TRAIN = null; trainT = 10; alarm = 0; alarmT = 60; pressT = 5; barrelT = 1; threat = 0; bossN = 0; bossNext = 0; combo = 0; comboT = 0; pendingLv = 0;
   if (DAILY) {
     const r = DAILY.rule.id;
@@ -196,7 +197,11 @@ function damage(e, amount, kx = 0, ky = 0, o = {}) {
 
 function kill(e) {
   e.dead = true;
-  if (DATA.enemies[e.type].barrel) { boomAt(e.x, e.y - 10, 110, 60 * hero.dmg + T / 4, 16); return; }
+  if (DATA.enemies[e.type].barrel) {
+    const was = kills; boomAt(e.x, e.y - 10, 110, 60 * hero.dmg + T / 4, 16);
+    if (kills - was >= 10) achieve('blast');
+    return;
+  }
   if (DATA.enemies[e.type].bomber && !e.blown) boomAt(e.x, e.y, 70, 30, 0);
   kills++;
   if (hero.leech && hero.hp < hero.max && Math.random() < hero.leech) hero.hp = Math.min(hero.max, hero.hp + 2);
@@ -221,6 +226,8 @@ function kill(e) {
     for (let i = 0; i < 25; i++) dropItem(e.x + U.rand(-60, 60), e.y + U.rand(-60, 60), 'gold');
     $('bossbar').classList.remove('on');
     bossNext = T + DATA.bossRepeat; recordBoss();
+    if (hero.hp > 0 && hero.hp < hero.max * .1) achieve('edge');
+    if (!feat.healed && !rule('noheal')) achieve('nomeds');
     { const bp = findBlueprint(true); if (bp) setTimeout(() => banner('Чертёж: ' + DATA.weapons[bp].name), 900); }
     if (!bossN) winT = 1.4;
   }
@@ -738,7 +745,7 @@ function hurtHero(d) {
   const h = hero;
   if (h.inv > 0) return;
   const dmg = Math.max(1, d * (1 + T / 600) - h.armor - (h.gift === 'stone' && h.hp < h.max * (h.m >= 3 ? .7 : .5) ? (h.m >= 3 ? 5 : 3) : 0));
-  h.hp -= dmg; h.inv = .5; h.sqx = 1.25; h.sqy = .8;
+  h.hp -= dmg; h.inv = .5; h.sqx = 1.25; h.sqy = .8; feat.hitT = T;
   FX.hitstop(60); FX.shake(.35); FX.flash('rgba(200,30,30,.35)', .2); SFX.hurt(); U.vibrate(40);
   FX.burst(h.x, h.y - 16, 10, { c: ['#c43a2f', '#7a1a14'], max: 200 });
   if (h.hp <= 0) heroDown();
@@ -783,6 +790,7 @@ function genUpdate(dt) {
       FX.flash('rgba(255,230,150,.35)', .4); FX.shake(.4); FX.ring(q.x, q.y, 20, 420, '#ffe27a', .7, 10); SFX.slam();
       for (const e of E) { const dx = e.x - q.x, dy = e.y - q.y, l = Math.hypot(dx, dy) || 1; if (l < 300 && !e.boss) { e.kx += dx / l * 420; e.ky += dy / l * 420; e.stun = .8; } }
       if (n < 3) { genWait = GEN_WAIT; banner('Генератор запущен: ' + n + ' из 3'); }
+      else if (T <= 240) achieve('electric');
     }
   }
   // все генераторы запущены и хозяин убит: свет остаётся до конца забега
@@ -844,7 +852,8 @@ function iceUpdate(dt) {
   }
   if (cold >= 1) {
     frostT -= dt;
-    if (frostT <= 0) { frostT = 1; h.hp -= h.max * .05; FX.flash('rgba(120,180,255,.3)', .25); SFX.tone(160, .18, 'triangle', .07); if (h.hp <= 0) heroDown(); }
+    feat.froze = true;
+    if (frostT <= 0) { frostT = 1; h.hp -= h.max * .05; feat.hitT = T; FX.flash('rgba(120,180,255,.3)', .25); SFX.tone(160, .18, 'triangle', .07); if (h.hp <= 0) heroDown(); }
   } else frostT = 0;
   // босс в ярости задувает огонь
   if (boss && !boss.dead && boss.phase >= 2) {
@@ -941,6 +950,7 @@ function supplyUpdate(dt) {
     for (let i = 0; i < 12; i++) dropGem(c.x + U.rand(-30, 30), c.y + U.rand(-20, 20), 5);
     FX.ring(c.x, c.y, 10, 130, '#ffd23a', .5, 8); SFX.chest(); banner('Припасы твои');
     SUPPLY = null; supplyT = U.rand(55, 80);
+    if (++feat.supply >= 5) achieve('supply');
   } else if (c.t > SUPPLY_LIFE) {
     for (let i = 0; i < 6; i++) spawnEnemy('marauder', { x: c.x + U.rand(-50, 50), y: c.y + U.rand(-40, 40) });
     banner('Припасы растащили мародёры');
@@ -1020,6 +1030,7 @@ function spawnUpdate(dt) {
   eliteT -= dt;
   if (eliteT <= 0) { eliteT = Math.max(35, DATA.eliteEvery - threat * 10) / (rule('elite') ? 3 : 1); const types = T > 120 ? MAP().elites : MAP().elites.slice(0, 2); const e = spawnEnemy(U.pick(types), { elite: true }); banner(e.elite.name[0].toUpperCase() + e.elite.name.slice(1) + ' мутант'); }
   // победа отсчитывается игровым временем: открытое улучшение, ящик или пауза её только откладывают
+  if (T - feat.hitT >= 180) achieve('untouched');
   if (winT > 0 && (winT -= dt) <= 0) victory();
   if (bossSpawned && !boss && bossNext && T >= bossNext) { bossNext = 0; bossN++; boss = spawnEnemy(MAP().boss); SFX.boss(); FX.shake(.5); $('bossbar').classList.add('on'); banner(MAP().bossName + ' вернулся — сильнее'); }
   if (!bossSpawned && (MAP().gens ? gensOn() === 3 : T >= DATA.bossAt)) {
@@ -1119,7 +1130,7 @@ $('reroll').onclick = () => {
 function pickup(k) {
   const h = hero, d = DATA.pickups[k];
   banner(d.name + ': ' + d.desc[0].toLowerCase() + d.desc.slice(1), true); FX.ring(h.x, h.y, 10, 70, d.col, .45, 6);
-  if (k === 'heal') { h.hp = Math.min(h.max, h.hp + 40); SFX.level(); }
+  if (k === 'heal') { h.hp = Math.min(h.max, h.hp + 40); feat.healed = true; SFX.level(); }
   else if (k === 'magnet') { for (const g of GEMS) if (g.kind === 'xp') g.pull = true; SFX.tone(300, .5, 'sine', .2, 3); }
   else if (k === 'bomb') {
     FX.hitstop(110); FX.shake(.7); FX.flash('#ffd9a0', .2); SFX.slam(); U.vibrate(50); RND.shock(...scr(h.x, h.y), 30);
@@ -1727,6 +1738,8 @@ function gameOver(quit) {
 }
 function victory() {
   if (S !== 'play') return; S = 'win'; runWon = true; bank();
+  if (curLv() === 2) achieve('nightmare');
+  if (mapSel === 'port' && !feat.froze) achieve('hot');
   let unl = '';
   if (DAILY) { /* карты открывает только обычный забег */ }
   else if (mapSel === 'suburb' && !UNLOCK.swamp) { UNLOCK.swamp = true; unl = 'Открыта новая карта: Кислотные топи'; SAVE.commit({ unlock: UNLOCK }); }
@@ -2028,6 +2041,36 @@ function renderContracts() {
   $('ctList').innerHTML = c.list.map(o => `<div class="ctRow"><span>${ctText(o)}</span><b><img src="${ICON('gold')}" alt="">${o.reward}</b></div>`).join('');
 }
 
+// ---------- достижения ----------
+let feat = {}; // что случилось за этот забег: по этому видно, заслужено ли
+const hasAch = id => !!((SAVE.data.stats || {}).ach || {})[id];
+// отметка и гайки пишутся сразу, в момент события: выход из забега их не отнимет
+function achieve(id) {
+  if (hasAch(id)) return;
+  const a = DATA.achievements.find(q => q.id === id), st = SAVE.data.stats || {};
+  NUTS += a.reward;
+  SAVE.commit({ stats: { ...st, ach: { ...st.ach, [id]: 1 } }, nuts: NUTS, earned: (SAVE.data.earned || 0) + a.reward });
+  updNuts(); toast(a);
+}
+// своя плашка поверх всего: общий баннер перебивают, а экраны конца забега его закрывают
+const toasts = [];
+function toast(a) {
+  toasts.push(a);
+  if (toasts.length > 1) return;
+  const next = () => {
+    const el = $('toast'), q = toasts[0];
+    el.innerHTML = `<b>Достижение: ${q.name}</b><span>+${q.reward} гаек</span>`;
+    el.className = 'on'; SFX.chest();
+    setTimeout(() => { el.className = ''; setTimeout(() => { toasts.shift(); if (toasts.length) next(); }, 250); }, 3000);
+  };
+  next();
+}
+function renderAch() {
+  const list = DATA.achievements;
+  $('achCount').textContent = 'Получено: ' + list.filter(a => hasAch(a.id)).length + ' из ' + list.length;
+  $('achList').innerHTML = list.map(a => `<div class="ctRow${hasAch(a.id) ? ' got' : ''}"><div><span>${a.name}</span><small>${a.how}</small></div><b>${hasAch(a.id) ? '✓' : `<img src="${ICON('gold')}" alt="">${a.reward}`}</b></div>`).join('');
+}
+
 // ---------- статистика ----------
 let runRec = true;
 // ---------- звания ----------
@@ -2272,7 +2315,7 @@ const tSnd = () => { SFX.on = !SFX.on; SAVE.commit({ snd: SFX.on ? 1 : 0 }); syn
 const tMus = () => { MUSIC.on = !MUSIC.on; SAVE.commit({ mus: MUSIC.on ? 1 : 0 }); syncSet(); };
 $('mus').onclick = tMus; $('musM').onclick = tMus;
 $('gfx').onclick = tGfx; $('gfxM').onclick = tGfx; $('snd').onclick = tSnd; $('sndM').onclick = tSnd;
-$('ctBtn').onclick = () => { renderContracts(); hide('menu'); show('ctr'); }; $('ctBack').onclick = () => { hide('ctr'); show('menu'); };
+$('ctBtn').onclick = () => { renderContracts(); renderAch(); hide('menu'); show('ctr'); }; $('ctBack').onclick = () => { hide('ctr'); show('menu'); };
 $('langM').onclick = () => I18N.set(I18N.lang === 'en' ? 'ru' : 'en');
 for (const b of document.querySelectorAll('.langChip')) b.onclick = e => { e.stopPropagation(); I18N.set(I18N.lang === 'en' ? 'ru' : 'en'); };
 $('statBtn').onclick = () => { renderStats(); hide('menu'); show('stat'); }; $('statBack').onclick = () => { hide('stat'); show('menu'); };

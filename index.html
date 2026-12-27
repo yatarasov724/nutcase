@@ -501,6 +501,13 @@ body:not(.st-play):not(.st-up):not(.st-chest):not(.st-pause) #hud,body:not(.st-p
 #ctList{display:grid;gap:8px}
 .ctRow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px;background:var(--paper);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-size:15px;font-weight:700}
 .ctRow b{display:flex;align-items:center;gap:4px;font:17px 'Russo One',sans-serif;color:var(--red)}.ctRow img{width:24px;height:24px}
+.achHead{margin-top:14px;text-align:center;font:20px 'Russo One',sans-serif;color:var(--paper)}#achCount{margin-top:-6px}
+#achList{display:grid;gap:var(--s2)}
+#achList small{display:block;margin-top:2px;font-size:13px;font-weight:700;opacity:.75}
+#achList .got{background:#2e2a1a;border-color:#e2b42a;color:#f3d48a}#achList .got b{color:#ffd23a;font-size:24px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 58px);z-index:40;display:grid;justify-items:center;gap:2px;width:max-content;max-width:calc(100% - 32px);padding:8px 16px;text-align:center;background:#2e2a1a;border:2px solid #e2b42a;box-shadow:0 4px 14px #000a;color:var(--paper);pointer-events:none;opacity:0;transform:translate(-50%,-8px);transition:opacity .25s,transform .25s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast b{font:15px 'Russo One',sans-serif}#toast span{font-size:13px;font-weight:700;color:#ffd23a}
 .ctDone{display:grid;gap:4px;margin-top:8px}.ctDone div{background:#2e2a1a;color:#ffd23a;border:2px solid #e2b42a;padding:6px 8px;font-size:13px;font-weight:700}
 .card.r-rare{border-color:#2a7fb8;box-shadow:3px 3px 0 #1a4a6a,0 0 16px rgba(122,216,255,.55)}.card.r-rare i{background:#2a7fb8}
 .card.r-leg{border-color:#e2b42a;box-shadow:3px 3px 0 #7a5a10,0 0 22px rgba(255,210,58,.7);background:linear-gradient(135deg,#fff6d0,var(--paper))}.card.r-leg i{background:#c48a10}
@@ -607,7 +614,12 @@ body:not(.st-play):not(.st-up):not(.st-chest):not(.st-pause) #hud,body:not(.st-p
   <div class="hdr"><button class="back" id="ctBack" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button><h2>Заказы</h2></div>
   <p class="hint">Местные платят гайками. Сделаешь за одну вылазку — заплатят сами, а на место старого заказа повесят новый, позаковыристее.</p>
   <div id="ctList"></div>
+  <h3 class="achHead">Достижения</h3>
+  <p class="hint" id="achCount"></p>
+  <div id="achList"></div>
 </div></div>
+
+<div id="toast" role="status"></div>
 
 <div class="ov scr" id="stat"><div class="box">
 <div class="hdr"><button class="back" id="statBack" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button><h2>Журнал</h2></div>
@@ -701,15 +713,15 @@ setTimeout(function () {
 </script>
 <script src="vendor/pixi.min.js"></script>
 <script src="vendor/pixi-filters.js"></script>
-<script src="src/util.js?v=1798470000"></script>
-<script src="src/save.js?v=1798470000"></script>
-<script src="src/data.js?v=1798470000"></script>
-<script src="src/i18n.js?v=1798470000"></script>
-<script src="src/art.js?v=1798470000"></script>
-<script src="src/music.js?v=1798470000"></script>
-<script src="src/board.js?v=1798470000"></script>
-<script src="src/fx.js?v=1798470000"></script>
-<script src="src/render.js?v=1798470000"></script>
-<script src="src/game.js?v=1798470000"></script>
+<script src="src/util.js?v=1798490000"></script>
+<script src="src/save.js?v=1798490000"></script>
+<script src="src/data.js?v=1798490000"></script>
+<script src="src/i18n.js?v=1798490000"></script>
+<script src="src/art.js?v=1798490000"></script>
+<script src="src/music.js?v=1798490000"></script>
+<script src="src/board.js?v=1798490000"></script>
+<script src="src/fx.js?v=1798490000"></script>
+<script src="src/render.js?v=1798490000"></script>
+<script src="src/game.js?v=1798490000"></script>
 </body>
 </html>
