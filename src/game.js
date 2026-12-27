@@ -57,9 +57,12 @@ function mapHint(id) {
   return (good.length ? 'боятся: ' + good.join(', ') : '') + (bad.length ? (good.length ? ' · ' : '') + 'плевать на: ' + bad.join(', ') : '');
 }
 let threat = 0, bossN = 0, bossNext = 0;
-// сложность забега: выбранная, но не выше открытой на этой карте; забег дня всегда обычный
+// сложность: выбранная, но не выше открытой на этой карте; забег дня всегда обычный
 const openLv = id => Math.min(2, Math.max(((SAVE.data.stats || {}).hard || {})[id] || 0, ((SAVE.data.stats || {}).wins || {})[id] ? 1 : 0));
-const curLv = () => DAILY ? 0 : Math.min(SAVE.data.diff || 0, openLv(mapSel));
+const pickedLv = () => DAILY ? 0 : Math.min(SAVE.data.diff || 0, openLv(mapSel));
+// у забега сложность своя, с самого старта: победа открывает следующую, но этот забег ею не становится
+let runLv = 0;
+const curLv = () => runLv;
 const LV = () => DATA.levels[curLv()];
 const ramp = v => 1 + (v - 1) * Math.min(1, Math.max(0, (T - 60) / 120));
 // рекорды на разных сложностях — разные зачёты
@@ -1849,7 +1852,7 @@ function drawPreview(t) {
 }
 
 function start() {
-  recordRun(); SFX.init(); reset(); TUT = !SAVE.data.tut && !(SAVE.data.stats || {}).runs ? { i: 0, time: 0, walked: 0 } : null; runRec = false; runNo = ((SAVE.data.stats || {}).runs || 0) + 1; runId = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); BOARD.begin(runId); runWon = false; winT = 0; runBoss = 0; ctMsgs = []; renderSlots(); S = 'play';
+  recordRun(); runLv = pickedLv(); SFX.init(); reset(); TUT = !SAVE.data.tut && !(SAVE.data.stats || {}).runs ? { i: 0, time: 0, walked: 0 } : null; runRec = false; runNo = ((SAVE.data.stats || {}).runs || 0) + 1; runId = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); BOARD.begin(runId); runWon = false; winT = 0; runBoss = 0; ctMsgs = []; renderSlots(); S = 'play';
   ['menu', 'over', 'win', 'pause', 'up', 'chest'].forEach(hide);
   $('bossbar').classList.remove('on');
   for (let i = 0; i < 26; i++) FLIES.push({ x: U.rand(-W, W), y: U.rand(-H, H), vx: U.rand(-12, 12), vy: U.rand(-12, 12), ph: Math.random() * 6 });
@@ -1960,7 +1963,7 @@ async function showYesterday() {
     if (r.rank) $('prevMe').textContent = `Вчера твоё место: ${r.rank} из ${r.total}`;
   } catch (e) { /* без вчерашнего дня таблица всё равно полезна */ }
 }
-const openBoard = (from, tab) => { boardFrom = from; boardTab = tab; boardMapId = mapSel; boardLv = curLv(); hide(from); show('board'); showBoard(); };
+const openBoard = (from, tab) => { boardFrom = from; boardTab = tab; boardMapId = mapSel; boardLv = from === 'menu' ? pickedLv() : curLv(); hide(from); show('board'); showBoard(); };
 $('boardBtn').onclick = () => openBoard('menu', 'day'); $('overBoard').onclick = () => openBoard('over', DAILY ? 'day' : 'map');
 $('boardBack').onclick = () => { hide('board'); show(boardFrom); };
 $('nickForm').onsubmit = e => {
