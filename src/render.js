@@ -52,7 +52,7 @@ const R = {
 
   tex(w, h, fn) { const [c, x] = U.canvas(w * 2, h * 2); x.scale(2, 2); fn(x); const t = PIXI.Texture.from(c); t.baseTexture.setResolution?.(2); return t; },
 
-  setQuality(hq) { this.hq = hq; this.applyFilters(); },
+  setQuality(hq) { this.hq = hq; if (this.world) this.applyFilters(); },   // сохранённая «экономная» ставится раньше, чем рендер запущен
   applyFilters() {
     const f = [];
     if (this.hq) f.push(this.bloom, this.cm);
